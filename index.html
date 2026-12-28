@@ -333,7 +333,7 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
 </main>
 
 <!-- Raise with every change that is pushed -->
-<div id="version">v1.10 · 28.12.2026</div>
+<div id="version">v1.11 · 28.12.2026</div>
 
 <div id="banner" aria-live="polite">
   <svg viewBox="-200 -120 400 240">
@@ -1090,33 +1090,44 @@ function fanfare() {
 }
 
 const midiFreq = m => 440 * 2 ** ((m - 69) / 12);
-const EIGHTH = 0.19;
-// A silly polka, 16 bars of 2/4 in eighth notes: [midi note or null for a rest, length in eighths]
+// A funk groove at about 110 BPM in 16th notes, with a little swing on the off-16ths
+const SIXTEENTH = 0.136;
+const SWING = 0.022;
+// 8 bars: a two-chord vamp, then a turnaround
+const BARS = ['Em7', 'A7', 'Em7', 'A7', 'Cmaj7', 'B7', 'Em7', 'B7'];
+const CHORDS = {
+  Em7: { root: 40, stab: [64, 67, 71, 74] },
+  A7: { root: 45, stab: [61, 64, 67, 69] },
+  Cmaj7: { root: 36, stab: [60, 64, 67, 71] },
+  B7: { root: 47, stab: [63, 66, 69, 71] }
+};
+// Per bar: [16th in the bar, midi note, length in 16ths]
 const MELODY = [
-  [[67, 1], [64, 1], [67, 1], [72, 1]], [[71, 1], [72, 1], [74, 1], [71, 1]],
-  [[67, 1], [64, 1], [67, 1], [72, 1]], [[76, 1], [75, 1], [76, 1], [null, 1]],
-  [[77, 1], [76, 1], [74, 1], [72, 1]], [[71, 1], [69, 1], [67, 1], [65, 1]],
-  [[64, 1], [67, 1], [72, 1], [76, 1]], [[74, 2], [67, 2]],
-  [[67, 1], [64, 1], [67, 1], [72, 1]], [[71, 1], [72, 1], [74, 1], [76, 1]],
-  [[77, 1], [74, 1], [71, 1], [67, 1]], [[72, 2], [null, 1], [67, 1]],
-  [[69, 1], [69, 1], [72, 1], [69, 1]], [[67, 1], [67, 1], [64, 1], [67, 1]],
-  [[65, 1], [69, 1], [74, 1], [71, 1]], [[72, 1], [67, 1], [72, 2]]
+  [[0, 71, 1], [2, 74, 1], [3, 76, 3], [7, 74, 1], [8, 71, 2], [10, 69, 1], [11, 67, 3]],
+  [[4, 69, 1], [6, 73, 1], [7, 76, 2], [10, 73, 1], [11, 69, 1], [12, 67, 2], [14, 64, 2]],
+  [[0, 71, 1], [2, 74, 1], [3, 76, 3], [7, 74, 1], [8, 71, 2], [10, 69, 1], [11, 67, 3]],
+  [[0, 64, 1], [2, 67, 1], [3, 69, 1], [4, 71, 2], [6, 74, 1], [7, 76, 3], [12, 79, 1], [13, 78, 1], [14, 76, 2]],
+  [[0, 79, 3], [3, 76, 1], [4, 72, 2], [7, 71, 1], [8, 72, 1], [10, 76, 2], [12, 79, 2], [14, 76, 2]],
+  [[0, 78, 3], [3, 75, 1], [4, 71, 2], [7, 69, 1], [8, 71, 1], [10, 75, 2], [12, 78, 4]],
+  [[0, 76, 1], [1, 76, 1], [3, 74, 1], [4, 76, 2], [7, 79, 1], [8, 76, 1], [10, 74, 1], [11, 71, 2], [14, 69, 1], [15, 67, 1]],
+  [[0, 66, 2], [2, 69, 1], [3, 71, 2], [6, 75, 1], [7, 78, 3]]
 ];
-const CHORDS = 'C G C C F G C G C G G C F C G C'.split(' ');
-const CHORD_NOTES = { C: [48, 43, [60, 64, 67]], F: [41, 48, [60, 65, 69]], G: [43, 38, [59, 62, 67]] };
 const MELODY_STEPS = [];
-MELODY.forEach((bar, b) => {
-  let pos = b * 4;
-  for (const [note, len] of bar) { if (note) MELODY_STEPS[pos] = [note, len]; pos += len; }
-});
+MELODY.forEach((bar, b) => { for (const [at, note, len] of bar) MELODY_STEPS[b * 16 + at] = [note, len]; });
+// Syncopated bass line: [16th, semitones above the root]; the octave pops make it bounce
+const BASS = [[0, 0], [3, 12], [6, 0], [7, 10], [8, 0], [10, 12], [11, 10], [14, 7]];
+const KICK = [0, 6, 10];
+const SNARE = [4, 12];
+const STABS = [2, 7, 10];
+const TOTAL_STEPS = BARS.length * 16;
 // wanted: the music belongs on screen right now (from the intro start until "Los geht's!")
-const music = { on: true, wanted: false, timer: null, step: 0, next: 0, out: null };
+const music = { on: true, wanted: false, timer: null, step: 0, next: 0, out: null, noise: null };
 
 function musicNote(freq, t, length, type, volume) {
   const osc = audio.createOscillator();
   const gain = audio.createGain();
   osc.type = type;
-  osc.frequency.value = freq;
+  osc.frequency.setValueAtTime(freq, t); // anchors pitch slides at the note start
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(volume, t + 0.01);
   gain.gain.exponentialRampToValueAtTime(0.001, t + length);
@@ -1126,21 +1137,87 @@ function musicNote(freq, t, length, type, volume) {
   return osc;
 }
 
+// Filtered noise for the drums, routed through the music volume so it fades with the rest
+function musicNoise(t, length, volume, type, frequency) {
+  if (!music.noise) {
+    music.noise = audio.createBuffer(1, audio.sampleRate * 0.5, audio.sampleRate);
+    const data = music.noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const src = audio.createBufferSource();
+  const filter = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  src.buffer = music.noise;
+  filter.type = type;
+  filter.frequency.value = frequency;
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  src.connect(filter).connect(gain).connect(music.out);
+  src.start(t);
+  src.stop(t + length + 0.02);
+}
+
+function kick(t) {
+  const osc = musicNote(150, t, 0.16, 'sine', 0.5);
+  osc.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+  musicNoise(t, 0.012, 0.25, 'lowpass', 2500); // the click is what phone speakers can play
+}
+
+function snare(t, volume = 0.45) {
+  musicNoise(t, 0.13, volume, 'highpass', 1500);
+  musicNote(200, t, 0.07, 'triangle', volume * 0.6);
+}
+
+// Slap bass: a bright sawtooth whose filter closes quickly. Kept an octave up for small speakers.
+function slap(freq, t, length) {
+  const osc = audio.createOscillator();
+  const filter = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.value = freq;
+  filter.type = 'lowpass';
+  filter.Q.value = 6;
+  filter.frequency.setValueAtTime(2600, t);
+  filter.frequency.exponentialRampToValueAtTime(350, t + length);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.32, t + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  osc.connect(filter).connect(gain).connect(music.out);
+  osc.start(t);
+  osc.stop(t + length + 0.02);
+}
+
 function playStep(step, t) {
-  const pos = step % 4;
-  const [root, fifth, chord] = CHORD_NOTES[CHORDS[Math.floor(step / 4)]];
-  // Oom-pah: bass on the beats, a short chord on the off-beats.
-  // The bass sits an octave up and uses a square wave so small phone speakers can play it.
-  if (pos === 0 || pos === 2) musicNote(midiFreq((pos ? fifth : root) + 12), t, 0.17, 'square', 0.11);
-  else for (const m of chord) musicNote(midiFreq(m), t, 0.08, 'square', 0.045);
+  const pos = step % 16;
+  const bar = Math.floor(step / 16);
+  const chord = CHORDS[BARS[bar]];
+  if (pos % 2) t += SWING;
+  const lastBar = bar === BARS.length - 1;
+
+  // Drums: kick, backbeat, ghost notes and 16th hi-hats with an open hat before the bar line
+  if (KICK.includes(pos)) kick(t);
+  if (SNARE.includes(pos)) snare(t);
+  else if (pos === 15 || pos === 9) snare(t, 0.1);
+  if (lastBar && pos >= 12) snare(t, 0.15 + (pos - 12) * 0.1); // fill into the next round
+  if (pos === 14) musicNoise(t, 0.16, 0.14, 'highpass', 6500);
+  else musicNoise(t, 0.035, pos % 4 === 2 ? 0.13 : 0.06, 'highpass', 8000);
+
+  // Bass
+  const bass = BASS.find(([at]) => at === pos);
+  if (bass) slap(midiFreq(chord.root + 12 + bass[1]), t, bass[1] === 12 ? 0.09 : 0.17);
+
+  // Short muted chord stabs on the off-beats
+  if (STABS.includes(pos)) for (const m of chord.stab) musicNote(midiFreq(m), t, 0.07, 'square', 0.035);
+
+  // Lead with a little scoop into each note
   const melody = MELODY_STEPS[step];
   if (melody) {
-    const osc = musicNote(midiFreq(melody[0]), t, melody[1] * EIGHTH * 0.9, 'square', 0.17);
-    osc.detune.setValueAtTime(-30, t);
-    osc.detune.linearRampToValueAtTime(0, t + 0.04);
+    const osc = musicNote(midiFreq(melody[0]), t, melody[1] * SIXTEENTH * 0.9, 'square', 0.15);
+    osc.detune.setValueAtTime(-60, t);
+    osc.detune.linearRampToValueAtTime(0, t + 0.05);
   }
   // A slide whistle at the end of each round
-  if (step === 61) {
+  if (step === TOTAL_STEPS - 4) {
     const osc = musicNote(700, t, 0.5, 'sine', 0.1);
     osc.frequency.exponentialRampToValueAtTime(1800, t + 0.45);
   }
@@ -1149,8 +1226,8 @@ function playStep(step, t) {
 function scheduleMusic() {
   while (music.next < audio.currentTime + 0.25) {
     playStep(music.step, music.next);
-    music.next += EIGHTH;
-    music.step = (music.step + 1) % (MELODY.length * 4);
+    music.next += SIXTEENTH;
+    music.step = (music.step + 1) % TOTAL_STEPS;
   }
 }
 
@@ -1159,7 +1236,14 @@ function startMusic() {
   if (!music.out) {
     music.out = audio.createGain();
     music.out.gain.value = 1;
-    music.out.connect(audio.destination);
+    // A limiter keeps drums and bass together from clipping
+    const limiter = audio.createDynamicsCompressor();
+    limiter.threshold.value = -8;
+    limiter.knee.value = 4;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.15;
+    music.out.connect(limiter).connect(audio.destination);
   }
   music.out.gain.cancelScheduledValues(audio.currentTime);
   music.out.gain.setValueAtTime(1, audio.currentTime);
