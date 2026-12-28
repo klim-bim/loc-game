@@ -326,16 +326,17 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
 {
 const $ = id => document.getElementById(id);
 const FOUND_RADIUS = 10;
+// Reaching a station counts a little earlier than the final target
+const STATION_RADIUS = 15;
 const TARGET = { lat: 54.08607931947831, lng: 12.113417840513561 };
 const TEMPS = [[0.15, 'Eiskalt'], [0.35, 'Kalt'], [0.55, 'Lauwarm'], [0.75, 'Warm'], [0.9, 'Heiß!'], [2, 'Kochend heiß!']];
-// Three stages on the way to the target, from far to near
+// The route: each theme leads to its goal; reaching it switches to the next theme.
+// shout: milliseconds between exclamations far from and close to the goal, so they come faster as you close in
 const THEMES = [
-// shout: milliseconds between exclamations at the start and at the end of the stage, so they come faster as you close in
-  { name: 'pizza', from: 0, art: '#pizzaArt', sfx: 'Scusi!', banner: 'Scusi, scusi!', shout: [7000, 4000] },
-  { name: 'doener', from: 0.4, art: '#doenerArt', sfx: 'Yalla!', banner: 'Yalla, yalla!', shout: [5000, 2500] },
-  { name: 'duck', from: 0.75, art: '#duckArt', sfx: 'Quak!', banner: 'Quak quak!', shout: [3000, 600] }
+  { name: 'pizza', goal: { lat: 54.08805764426982, lng: 12.112519545930052 }, art: '#pizzaArt', sfx: 'Scusi!', banner: 'Scusi, scusi!', shout: [7000, 4000] },
+  { name: 'doener', goal: { lat: 54.086695328068295, lng: 12.111770734048873 }, art: '#doenerArt', sfx: 'Yalla!', banner: 'Yalla, yalla!', shout: [5000, 2500] },
+  { name: 'duck', goal: TARGET, art: '#duckArt', sfx: 'Quak!', banner: 'Quak quak!', shout: [3000, 600] }
 ];
-const HYSTERESIS = 0.06;
 const rad = d => d * Math.PI / 180;
 const deg = r => r * 180 / Math.PI;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -391,26 +392,19 @@ function restartAnimation(el, className) {
   el.classList.add(className);
 }
 
-// Moving up a stage needs the threshold; moving back down needs a clear margin, so the theme does not flicker
-function stageFor(heat, current) {
-  let stage = THEMES.findLastIndex(t => heat >= t.from);
-  if (current > stage && heat > THEMES[current].from - HYSTERESIS) stage = current;
-  return stage;
-}
-
-function enterStage(stage, now) {
+function enterStage(stage) {
   const previous = game.stage;
   const theme = THEMES[stage];
   game.stage = stage;
+  $('claimFound').textContent = stage < THEMES.length - 1 ? 'Station erreicht!' : 'Ich hab’s gefunden!';
   document.body.dataset.theme = theme.name;
   $('art').setAttribute('href', theme.art);
   $('sfxText').textContent = theme.sfx;
   restartAnimation($('popper'), 'pop');
   $('bannerTitle').textContent = theme.banner;
-  $('bannerSub').textContent = previous === null ? 'Los geht’s!' : stage > previous ? 'Es wird wärmer!' : 'Es wird kälter!';
+  $('bannerSub').textContent = previous === null ? 'Los geht’s!' : 'Station erreicht!';
   restartAnimation($('banner'), 'show');
   themeSound(stage, true);
-  game.nextVoice = now + THEMES[stage].shout[0];
   navigator.vibrate?.([60, 40, 60]);
 }
 
@@ -449,7 +443,13 @@ function unlockAudio() {
 // Must run directly inside a tap, otherwise iOS refuses the permission prompt and stays silent
 async function enableSensors() {
   unlockAudio();
-  try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {}
+  // A silent utterance inside the tap allows speech later on iPhones
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    speechSynthesis.speak(u);
+    loadVoices();
+  } catch {}
   try { await window.DeviceOrientationEvent?.requestPermission?.(); } catch {}
   if (compassListening) return;
   compassListening = true;
@@ -467,9 +467,7 @@ function onPosition(p) {
   position = { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy };
   if (performance.now() - lastCompassTime > 3000 && c.speed > 0.7 && Number.isFinite(c.heading)) heading = c.heading;
 
-  const distance = distanceBetween(position, game.target);
-  game.startDistance ??= distance;
-  game.distance = distance;
+  game.start ??= position;
   game.anchor ??= position;
   const moved = distanceBetween(game.anchor, position);
   if (moved > Math.max(5, c.accuracy / 2)) {
@@ -477,12 +475,27 @@ function onPosition(p) {
     game.anchor = position;
   }
   game.error = '';
-  if (distance <= FOUND_RADIUS && c.accuracy <= 30) finish();
+  measureLeg();
+  const last = game.leg === THEMES.length - 1;
+  if (game.distance <= (last ? FOUND_RADIUS : STATION_RADIUS) && c.accuracy <= 30) reachGoal();
 }
 
-function startSearch(target) {
+// Distance to the current leg's goal; a fresh leg measures its own start distance for the heat
+function measureLeg() {
+  game.distance = distanceBetween(position, THEMES[game.leg].goal);
+  game.legStart ??= game.distance;
+}
+
+function reachGoal() {
+  if (game.leg === THEMES.length - 1) return finish();
+  game.leg++;
+  game.legStart = null;
+  measureLeg();
+}
+
+function startSearch() {
   showMessage('');
-  game = { target, startTime: Date.now(), walked: 0, distance: null, error: '', stage: null, nextVoice: Infinity };
+  game = { leg: 0, startTime: Date.now(), walked: 0, distance: null, error: '', stage: null, lastShout: -Infinity };
   position = null;
   wasAligned = false;
   document.body.dataset.theme = THEMES[0].name;
@@ -524,7 +537,7 @@ function finish() {
   const seconds = Math.round((Date.now() - game.startTime) / 1000);
   $('resultTime').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`;
   $('resultWalked').textContent = formatDistance(game.walked);
-  $('resultDirect').textContent = formatDistance(game.startDistance);
+  $('resultDirect').textContent = formatDistance(game.start ? distanceBetween(game.start, TARGET) : 0);
   endTracking();
   document.body.dataset.theme = 'duck';
   showScreen('foundScreen');
@@ -580,23 +593,51 @@ function chatter() {
   }
 }
 
-function say(text, lang) {
-  if (!soundOn || !window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang;
-  const voice = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').startsWith(lang));
-  if (voice) u.voice = voice;
-  u.rate = 1.05;
-  u.pitch = 1.15;
-  speechSynthesis.speak(u);
+let voices = [];
+function loadVoices() {
+  try { voices = speechSynthesis.getVoices(); } catch {}
+}
+try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch {}
+loadVoices();
+
+// Prefer the wanted language, else any German voice. Asking for a language the phone
+// has no voice for makes some phones stay silent.
+function pickVoice(lang) {
+  const norm = v => v.lang.replace('_', '-');
+  return voices.find(v => norm(v) === lang) || voices.find(v => norm(v).startsWith(lang.slice(0, 2))) ||
+    voices.find(v => norm(v).startsWith('de')) || null;
 }
 
+function say(text, lang) {
+  if (!soundOn || !window.speechSynthesis) return;
+  if (!voices.length) loadVoices();
+  const u = new SpeechSynthesisUtterance(text);
+  const voice = pickVoice(lang);
+  if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = voices.length ? lang : 'de-DE';
+  u.volume = 1;
+  u.rate = 1.05;
+  u.pitch = 1.15;
+  speechSynthesis.resume();
+  // Chrome drops an utterance spoken right after cancel(), so wait a moment when something was still talking
+  if (speechSynthesis.speaking || speechSynthesis.pending) {
+    speechSynthesis.cancel();
+    setTimeout(() => speechSynthesis.speak(u), 80);
+  } else speechSynthesis.speak(u);
+}
+
+// Each shout also gets a short sound of its own, so it is heard even where the phone has no speech voice
 function themeSound(stage, entering) {
   const name = THEMES[stage].name;
-  if (name === 'pizza') say('Scusi, scusi!', 'it-IT');
-  else if (name === 'doener') say('Yalla, yalla!', 'de-DE');
-  else if (entering) chatter();
+  if (name === 'pizza') {
+    [659, 784, 659, 1047].forEach((f, i) => tone(f, i * 0.07, 0.09, 'triangle', 0.25));
+    say('Scusi, scusi!', 'it-IT');
+  } else if (name === 'doener') {
+    // Darbuka-like "dum-tek-tek"
+    tone(110, 0, 0.18, 'sine', 0.6);
+    noiseBurst(0.16, 0.05, 0.4, 7000);
+    noiseBurst(0.26, 0.05, 0.4, 7000);
+    say('Yalla, yalla!', 'de-DE');
+  } else if (entering) chatter();
   else for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) quack(i * 0.17, 0.85 + Math.random() * 0.45);
   restartAnimation($('sfx'), 'shout');
 }
@@ -636,7 +677,7 @@ function render(now) {
     return;
   }
 
-  const bearing = bearingBetween(position, game.target);
+  const bearing = bearingBetween(position, THEMES[game.leg].goal);
   const relative = signedAngle(bearing - (heading === null ? 0 : shownHeading));
   shownArrow += signedAngle(relative - shownArrow) * 0.3;
   $('pointer').setAttribute('transform', `rotate(${shownArrow})`);
@@ -645,20 +686,26 @@ function render(now) {
   const end = rad(gapAngle);
   $('gap').setAttribute('d', `M0-138A138 138 0 0 ${gapAngle < 0 ? 0 : 1} ${138 * Math.sin(end)} ${-138 * Math.cos(end)}`);
 
-  const range = Math.max(game.startDistance, 60);
+  // Heat runs from 0 at the start of each leg to 1 at its goal
+  const range = Math.max(game.legStart, 60);
   const heat = clamp(1 - Math.log(Math.max(game.distance, FOUND_RADIUS) / FOUND_RADIUS) / Math.log(range / FOUND_RADIUS), 0, 1);
-  const stage = stageFor(heat, game.stage ?? 0);
-  if (stage !== game.stage) enterStage(stage, now);
-  else if (now >= game.nextVoice) {
-    themeSound(stage, false);
-    const [slow, fast] = THEMES[stage].shout;
-    const progress = clamp((heat - THEMES[stage].from) / ((THEMES[stage + 1]?.from ?? 1) - THEMES[stage].from), 0, 1);
-    game.nextVoice = now + slow - (slow - fast) * progress;
-  }
-
   const aligned = heading !== null && Math.abs(relative) < 15;
   document.body.classList.toggle('aligned', aligned);
   if (aligned && !wasAligned) navigator.vibrate?.(40);
+
+  // Shout when the pointer sweeps onto the target, and again while it stays there, faster the closer you are.
+  // Without a compass nothing can be aligned, so then shout on a timer instead.
+  const stage = game.leg;
+  const [slow, fast] = THEMES[stage].shout;
+  const gap = slow - (slow - fast) * heat;
+  const sinceShout = now - game.lastShout;
+  if (stage !== game.stage) {
+    enterStage(stage);
+    game.lastShout = now;
+  } else if (heading === null ? sinceShout >= gap : aligned && sinceShout >= (wasAligned ? gap : Math.min(gap, 1200))) {
+    themeSound(stage, false);
+    game.lastShout = now;
+  }
   wasAligned = aligned;
 
   $('temp').textContent = TEMPS.find(([limit]) => heat < limit)[1];
@@ -679,12 +726,12 @@ function render(now) {
 $('go').onclick = async () => {
   fadeOutMusic();
   await enableSensors();
-  startSearch(TARGET);
+  startSearch();
 };
 
 $('stop').onclick = stopSearch;
 $('again').onclick = stopSearch;
-$('claimFound').onclick = finish;
+$('claimFound').onclick = reachGoal;
 $('sound').onclick = e => {
   soundOn = !soundOn;
   if (!soundOn) try { speechSynthesis.cancel(); } catch {}
