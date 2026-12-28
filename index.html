@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Heiß oder kalt</title>
+<style>
+:root{color-scheme:dark;--bg:#0d3b8a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:#fff;font:17px/1.45 ui-rounded,"SF Pro Rounded",system-ui,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+main{min-height:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;gap:18px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+h1{font-size:44px;line-height:1.05;margin:4vh 0 0;font-weight:800}
+h2{font-size:19px;margin:10px 0 8px}
+p{margin:0}
+button,input{font:inherit;color:inherit;min-height:50px;border-radius:14px;border:0;padding:10px 16px}
+button{background:#ffffff2b;font-weight:650;cursor:pointer}
+button:active{background:#ffffff4d}
+button.main{background:#fff;color:#0d2350;width:100%}
+input{width:100%;background:#00000040;border:2px solid #ffffff66}
+input::placeholder{color:#ffffffb8}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+form{display:grid;gap:10px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.note{font-size:15px;color:#ffffffde}
+#message{background:#00000059;border-radius:14px;padding:12px 16px}
+#places{display:grid;gap:8px}
+#places .row button:first-child{text-align:left}
+#places .row button:last-child{flex:0 0 50px;padding:0}
+#dial{flex:1;display:grid;place-items:center}
+#dial svg{width:min(100%,58vh);overflow:visible}
+#distance{font-size:clamp(60px,20vw,92px);line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+#hint{font-size:25px;font-weight:650;margin-top:6px}
+#arrow{fill:#ffffff8c}
+.aligned #arrow{fill:#fff}
+#foundScreen{justify-content:center}
+#foundScreen svg{width:150px}
+dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:0;font-size:20px}
+dd{margin:0;font-weight:750}
+</style>
+</head>
+<body>
+
+<main id="homeScreen">
+  <h1>Heiß oder kalt</h1>
+  <p>Folge dem Pfeil. Je näher du kommst, desto wärmer wird der Bildschirm und desto schneller piept es.</p>
+  <p id="message" role="alert" hidden></p>
+  <form id="targetForm">
+    <label for="targetInput">Zielkoordinate</label>
+    <input id="targetInput" autocomplete="off" placeholder="54.7937, 9.4469">
+    <button class="main">Suche starten</button>
+  </form>
+  <section>
+    <h2>Zufälliges Ziel in der Nähe</h2>
+    <div class="row" id="radii">
+      <button data-radius="100">100 m</button>
+      <button data-radius="300">300 m</button>
+      <button data-radius="1000">1 km</button>
+    </div>
+    <p class="note" style="margin-top:8px">Das Ziel kann auf Wasser oder Privatgrund liegen. Achte auf den Verkehr.</p>
+  </section>
+  <section>
+    <h2>Gemerkte Orte</h2>
+    <div id="places"></div>
+    <button id="saveHere" style="width:100%;margin-top:8px">Aktuelle Position merken</button>
+  </section>
+</main>
+
+<main id="searchScreen" hidden>
+  <div class="row">
+    <button id="stop">Beenden</button>
+    <button id="sound" aria-pressed="true">Ton an</button>
+  </div>
+  <div id="dial">
+    <svg viewBox="-160 -160 320 320" role="img" aria-label="Kompass mit Pfeil zum Ziel">
+      <circle r="150" fill="#0000002e"/>
+      <g id="rose" fill="#fff" font-size="19" font-weight="700" text-anchor="middle"></g>
+      <path d="M0-158l9-14h-18z" fill="#fff"/>
+      <path id="gap" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+      <path id="arrow" d="M0-88C6-88 10-84 13-78L62 50C67 64 54 75 41 68L6 48Q0 45-6 48L-41 68C-54 75-67 64-62 50L-13-78C-10-84-6-88 0-88Z"/>
+    </svg>
+  </div>
+  <div aria-live="off">
+    <div id="distance">…</div>
+    <div id="hint">Warte auf GPS</div>
+    <p id="status" class="note"></p>
+  </div>
+  <button id="claimFound" class="main" hidden>Ich hab’s gefunden</button>
+</main>
+
+<main id="foundScreen" hidden>
+  <svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46" fill="#fff"/><path d="M-22 1L-6 17L23-15" fill="none" stroke="#d4321c" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h1 style="margin:0">Gefunden!</h1>
+  <dl>
+    <dt>Zeit</dt><dd id="resultTime"></dd>
+    <dt>Gelaufen</dt><dd id="resultWalked"></dd>
+    <dt>Luftlinie vom Start</dt><dd id="resultDirect"></dd>
+  </dl>
+  <button id="again" class="main">Neue Suche</button>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const FOUND_RADIUS = 10;
+const STORAGE_KEY = 'hot-cold-places';
+const HEAT_COLORS = [[13, 59, 138], [75, 42, 145], [168, 30, 92], [212, 50, 28]];
+const rad = d => d * Math.PI / 180;
+const deg = r => r * 180 / Math.PI;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const signedAngle = a => ((a % 360) + 540) % 360 - 180;
+
+let game = null;
+let position = null;
+let heading = null;
+let lastCompassTime = 0;
+let shownHeading = 0;
+let shownArrow = 0;
+let watchId = null;
+let wakeLock = null;
+let audio = null;
+let soundOn = true;
+let nextBeep = 0;
+let wasAligned = false;
+let compassListening = false;
+
+function distanceBetween(a, b) {
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
+}
+
+function bearingBetween(a, b) {
+  const dLng = rad(b.lng - a.lng);
+  const y = Math.sin(dLng) * Math.cos(rad(b.lat));
+  const x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) -
+    Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(dLng);
+  return (deg(Math.atan2(y, x)) + 360) % 360;
+}
+
+function randomTarget(origin, radius) {
+  const distance = radius * (0.5 + Math.random() * 0.5);
+  const angle = Math.random() * 2 * Math.PI;
+  return {
+    lat: origin.lat + deg(distance * Math.cos(angle) / 6371000),
+    lng: origin.lng + deg(distance * Math.sin(angle) / 6371000 / Math.cos(rad(origin.lat)))
+  };
+}
+
+// Accepts decimal pairs, German decimal commas, DMS and long Google Maps links
+function parseTarget(text) {
+  const num = s => parseFloat(String(s || 0).replace(',', '.'));
+  let lat, lng;
+  const dms = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*°\s*(?:(\d+(?:[.,]\d+)?)\s*['′’])?\s*(?:(\d+(?:[.,]\d+)?)\s*["″”])?\s*([NSEOW])/gi)];
+  if (dms.length === 2) {
+    [lat, lng] = dms.map(m => (num(m[1]) + num(m[2]) / 60 + num(m[3]) / 3600) * (/[SW]/i.test(m[4]) ? -1 : 1));
+  } else {
+    const match = text.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/) ||
+      text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ||
+      text.match(/^\s*(-?\d+,\d+)\s*[,;\s]\s*(-?\d+,\d+)\s*$/) ||
+      text.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/) ||
+      (/^https?:/.test(text.trim()) && text.match(/(-?\d+\.\d+)(?:,|%2C)\+?(-?\d+\.\d+)/i));
+    if (!match) return null;
+    lat = num(match[1]);
+    lng = num(match[2]);
+  }
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+
+function formatDistance(m) {
+  if (m < 1000) return Math.round(m) + ' m';
+  return (m / 1000).toLocaleString('de-DE', { maximumFractionDigits: m < 10000 ? 2 : 0 }) + ' km';
+}
+
+function showScreen(id) {
+  for (const s of ['homeScreen', 'searchScreen', 'foundScreen']) $(s).hidden = s !== id;
+  scrollTo(0, 0);
+}
+
+function showMessage(text) {
+  $('message').textContent = text;
+  $('message').hidden = !text;
+  if (text) scrollTo(0, 0);
+}
+
+function setHeat(t) {
+  const p = clamp(t, 0, 1) * (HEAT_COLORS.length - 1);
+  const i = Math.min(Math.floor(p), HEAT_COLORS.length - 2);
+  const c = HEAT_COLORS[i].map((v, k) => Math.round(v + (HEAT_COLORS[i + 1][k] - v) * (p - i)));
+  document.documentElement.style.setProperty('--bg', `rgb(${c})`);
+}
+
+function geoErrorText(error) {
+  if (!isSecureContext) return 'GPS geht nur über https. Lade die Datei auf einen Webspace und öffne sie dort.';
+  if (error && error.code === 1) return 'Der Standort ist blockiert. Erlaube ihn in den Einstellungen des Browsers und versuche es noch einmal.';
+  return 'Kein GPS-Signal. Geh nach draußen und versuche es noch einmal.';
+}
+
+function locate() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(null);
+    navigator.geolocation.getCurrentPosition(
+      p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }), reject,
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 3000 });
+  });
+}
+
+function onOrientation(e) {
+  let h;
+  if (typeof e.webkitCompassHeading === 'number') {
+    if (e.webkitCompassAccuracy < 0) return;
+    h = e.webkitCompassHeading;
+  } else {
+    if (!e.absolute || e.alpha === null) return;
+    // Sum of the phone's top and back directions stays stable from flat to upright
+    const [a, b, g] = [e.alpha, e.beta, e.gamma].map(rad);
+    const east = -Math.sin(a) * Math.cos(b) - Math.cos(a) * Math.sin(g) - Math.sin(a) * Math.sin(b) * Math.cos(g);
+    const north = Math.cos(a) * Math.cos(b) - Math.sin(a) * Math.sin(g) + Math.cos(a) * Math.sin(b) * Math.cos(g);
+    h = deg(Math.atan2(east, north));
+  }
+  heading = (h + (screen.orientation?.angle || 0) + 360) % 360;
+  lastCompassTime = performance.now();
+}
+
+// Must run directly inside a tap, otherwise iOS refuses the permission prompt
+async function enableSensors() {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  } catch {}
+  try { await window.DeviceOrientationEvent?.requestPermission?.(); } catch {}
+  if (compassListening) return;
+  compassListening = true;
+  addEventListener('deviceorientationabsolute', onOrientation);
+  addEventListener('deviceorientation', onOrientation);
+}
+
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+}
+
+function onPosition(p) {
+  if (!game) return;
+  const c = p.coords;
+  position = { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy };
+  if (performance.now() - lastCompassTime > 3000 && c.speed > 0.7 && Number.isFinite(c.heading)) heading = c.heading;
+
+  const distance = distanceBetween(position, game.target);
+  game.startDistance ??= distance;
+  game.distance = distance;
+  game.anchor ??= position;
+  const moved = distanceBetween(game.anchor, position);
+  if (moved > Math.max(5, c.accuracy / 2)) {
+    game.walked += moved;
+    game.anchor = position;
+  }
+  game.error = '';
+  if (distance <= FOUND_RADIUS && c.accuracy <= 30) finish();
+}
+
+function startSearch(target) {
+  showMessage('');
+  game = { target, startTime: Date.now(), walked: 0, distance: null, error: '' };
+  position = null;
+  wasAligned = false;
+  setHeat(0);
+  $('distance').textContent = '…';
+  $('hint').textContent = 'Warte auf GPS';
+  $('status').textContent = '';
+  $('claimFound').hidden = true;
+  showScreen('searchScreen');
+  keepAwake();
+  if (!navigator.geolocation) { stopSearch(); showMessage(geoErrorText()); return; }
+  watchId = navigator.geolocation.watchPosition(onPosition, error => {
+    if (error.code === 1) {
+      stopSearch();
+      showMessage(geoErrorText(error));
+    } else if (game) game.error = 'GPS-Signal verloren';
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  requestAnimationFrame(render);
+}
+
+function endTracking() {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
+  game = null;
+}
+
+function stopSearch() {
+  endTracking();
+  setHeat(0);
+  showScreen('homeScreen');
+}
+
+function finish() {
+  const seconds = Math.round((Date.now() - game.startTime) / 1000);
+  $('resultTime').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`;
+  $('resultWalked').textContent = formatDistance(game.walked);
+  $('resultDirect').textContent = formatDistance(game.startDistance);
+  endTracking();
+  setHeat(1);
+  showScreen('foundScreen');
+  [523, 659, 784, 1047].forEach((f, i) => beep(f, i * 0.13, 0.2));
+  navigator.vibrate?.([80, 60, 80, 60, 250]);
+}
+
+function beep(frequency, delay = 0, length = 0.07) {
+  if (!soundOn || !audio) return;
+  const start = audio.currentTime + delay;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.frequency.value = frequency;
+  gain.gain.setValueAtTime(0.25, start);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + length);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(start);
+  osc.stop(start + length);
+}
+
+function directionText(angle) {
+  const size = Math.abs(angle);
+  const side = angle < 0 ? 'links' : 'rechts';
+  if (size < 15) return 'Geradeaus';
+  if (size < 50) return 'Etwas nach ' + side;
+  if (size < 130) return 'Nach ' + side;
+  return 'Hinter dir';
+}
+
+function render(now) {
+  if (!game) return;
+  requestAnimationFrame(render);
+  if (heading !== null) shownHeading += signedAngle(heading - shownHeading) * 0.15;
+  $('rose').setAttribute('transform', `rotate(${-shownHeading})`);
+  if (game.distance === null) {
+    if (game.error) $('status').textContent = 'Noch kein GPS-Signal. Geh nach draußen.';
+    return;
+  }
+
+  const bearing = bearingBetween(position, game.target);
+  const relative = signedAngle(bearing - (heading === null ? 0 : shownHeading));
+  shownArrow += signedAngle(relative - shownArrow) * 0.3;
+  $('arrow').setAttribute('transform', `rotate(${shownArrow})`);
+
+  const gapAngle = signedAngle(shownArrow);
+  const end = rad(gapAngle);
+  $('gap').setAttribute('d', `M0-134A134 134 0 0 ${gapAngle < 0 ? 0 : 1} ${134 * Math.sin(end)} ${-134 * Math.cos(end)}`);
+
+  const aligned = heading !== null && Math.abs(relative) < 15;
+  document.body.classList.toggle('aligned', aligned);
+  if (aligned && !wasAligned) navigator.vibrate?.(40);
+  wasAligned = aligned;
+
+  const range = Math.max(game.startDistance, 60);
+  const heat = 1 - Math.log(Math.max(game.distance, FOUND_RADIUS) / FOUND_RADIUS) / Math.log(range / FOUND_RADIUS);
+  setHeat(heat);
+  $('distance').textContent = formatDistance(game.distance);
+  $('hint').textContent = heading === null ? `Richtung ${Math.round(bearing)}° von Norden` : directionText(relative);
+  $('status').textContent = game.error ||
+    (heading === null ? 'Kein Kompass. Lauf ein paar Schritte, dann richtet sich der Pfeil aus.' : `GPS auf ±${Math.round(position.accuracy)} m genau`);
+  $('claimFound').hidden = game.distance > 35;
+
+  if (now >= nextBeep) {
+    beep(aligned ? 880 : 440);
+    if (heat > 0.6 && aligned) navigator.vibrate?.(20);
+    nextBeep = now + 1800 - 1550 * clamp(heat, 0, 1);
+  }
+}
+
+function loadPlaces() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; }
+}
+
+function storePlaces(places) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(places)); }
+  catch { showMessage('Dein Browser erlaubt hier kein Speichern.'); }
+  renderPlaces();
+}
+
+function renderPlaces() {
+  const places = loadPlaces();
+  $('places').replaceChildren(...places.map((place, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const go = document.createElement('button');
+    go.textContent = place.name;
+    go.onclick = async () => { await enableSensors(); startSearch(place); };
+    const remove = document.createElement('button');
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', place.name + ' löschen');
+    remove.onclick = () => storePlaces(places.filter((_, k) => k !== i));
+    row.append(go, remove);
+    return row;
+  }));
+}
+
+async function withPosition(button, action) {
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Suche GPS';
+  showMessage('');
+  try { action(await locate()); }
+  catch (error) { showMessage(geoErrorText(error)); }
+  button.disabled = false;
+  button.textContent = label;
+}
+
+$('targetForm').onsubmit = async e => {
+  e.preventDefault();
+  const target = parseTarget($('targetInput').value);
+  if (!target) return showMessage('Diese Koordinate verstehe ich nicht. Beispiel 54.7937, 9.4469');
+  $('targetInput').blur();
+  await enableSensors();
+  startSearch(target);
+};
+
+$('radii').onclick = async e => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  await enableSensors();
+  withPosition(button, origin => startSearch(randomTarget(origin, +button.dataset.radius)));
+};
+
+$('saveHere').onclick = e => withPosition(e.currentTarget, here => {
+  const name = 'Ort vom ' + new Date().toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  storePlaces([{ ...here, name }, ...loadPlaces()].slice(0, 12));
+});
+
+$('stop').onclick = stopSearch;
+$('again').onclick = stopSearch;
+$('claimFound').onclick = finish;
+$('sound').onclick = e => {
+  soundOn = !soundOn;
+  e.currentTarget.textContent = soundOn ? 'Ton an' : 'Ton aus';
+  e.currentTarget.setAttribute('aria-pressed', soundOn);
+};
+document.addEventListener('visibilitychange', () => {
+  if (game && !document.hidden) { keepAwake(); audio?.resume(); }
+});
+
+$('rose').innerHTML = Array.from({ length: 72 }, (_, i) =>
+  `<path d="M0-${i % 6 ? 120 : 126}V-113" stroke="#fff" stroke-opacity="${i % 6 ? .45 : .9}" stroke-width="2" transform="rotate(${i * 5})"/>`).join('') +
+  ['N', 'O', 'S', 'W'].map((l, i) => `<text y="-93" transform="rotate(${i * 90})">${l}</text>`).join('');
+renderPlaces();
+if (!isSecureContext) showMessage(geoErrorText());
+}
+</script>
+</body>
+</html>
