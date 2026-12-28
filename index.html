@@ -27,14 +27,12 @@ body[data-theme=pizza]{
   background-image:linear-gradient(90deg,#e2312d6e 50%,transparent 0),linear-gradient(#e2312d6e 50%,transparent 0);
   background-size:46px 46px;
 }
-/* Theme 2, halfway: a glass of beer with foam and bubbles */
-body[data-theme=beer]{
+/* Theme 2, halfway: snack bar awning in red and orange stripes */
+body[data-theme=doener]{
   --face:#fffaf0;
-  background-color:#f2a51a;
-  background-image:radial-gradient(circle,#fff9 2px,transparent 3px),radial-gradient(circle,#fff6 1.2px,transparent 2px),
-    linear-gradient(#fffdf6 0 64px,#f3e6c4 64px 78px,transparent 78px);
-  background-size:27px 35px,15px 19px,100% 100%;
-  background-repeat:repeat,repeat,no-repeat;
+  background-color:#e8452c;
+  background-image:radial-gradient(circle,#fff5 1.7px,transparent 2.2px),repeating-linear-gradient(-45deg,#e8452c 0 26px,#ff9a2e 26px 52px);
+  background-size:13px 13px,auto;
 }
 /* Theme 3, close by: salad bowl */
 body[data-theme=duck]{
@@ -55,8 +53,17 @@ h1{
   text-shadow:5px 5px 0 var(--ink);transform:rotate(-4deg);
 }
 h2{font-size:22px;margin:0 0 10px;transform:rotate(-1deg)}
-header{display:flex;align-items:center;gap:6px;margin-top:2vh}
-header svg{flex:0 0 92px;width:92px;transform:rotate(24deg);overflow:visible}
+/* Start page */
+#homeScreen{align-items:center;text-align:center;gap:26px}
+.topbar{align-self:stretch;display:flex;justify-content:flex-end}
+.pill{min-height:44px;font-size:17px;padding:6px 14px}
+#homeScreen h1{font-size:clamp(58px,18vw,88px);margin-top:4vh}
+button.go{background:none;border:0;box-shadow:none;padding:0;min-height:0;width:min(100%,340px);animation:pulse 1.3s ease-in-out infinite}
+button.go:active{transform:scale(.94);box-shadow:none}
+.go svg{display:block;width:100%;overflow:visible}
+@keyframes pulse{50%{transform:scale(1.06) rotate(-2deg)}}
+.hint-traffic{color:#fff;font-weight:700;text-shadow:1.5px 1.5px 0 var(--ink)}
+@media (prefers-reduced-motion:reduce){button.go{animation:none}}
 
 /* Panels and bubbles */
 .panel{background:var(--paper);border:3px solid var(--ink);border-radius:8px;box-shadow:6px 6px 0 var(--ink);padding:16px}
@@ -67,23 +74,15 @@ header svg{flex:0 0 92px;width:92px;transform:rotate(24deg);overflow:visible}
 .bubble.up::before{top:-22px;left:calc(50% - 12px);border-width:0 12px 22px;border-color:transparent transparent var(--ink)}
 .bubble.up::after{top:-15px;left:calc(50% - 8px);border-width:0 8px 16px;border-color:transparent transparent #fff}
 
-button,input{font-size:inherit;color:inherit;min-height:52px;border-radius:10px;border:3px solid var(--ink);padding:10px 16px}
+button{font-size:inherit;color:inherit;min-height:52px;border-radius:10px;border:3px solid var(--ink);padding:10px 16px}
 button{background:#fff;font-size:21px;cursor:pointer;box-shadow:4px 4px 0 var(--ink);transition:transform .06s,box-shadow .06s}
 button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
 button:disabled{opacity:.6}
 button.main{background:var(--yellow);width:100%;font-size:27px}
-input{width:100%;background:#fff;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px}
-input::placeholder{color:#0007}
 :focus-visible{outline:4px solid var(--red);outline-offset:3px}
-form{display:grid;gap:12px}
-label{font-weight:800}
 .row{display:flex;gap:12px}.row>*{flex:1}
 .note{font-size:15px}
 #message{background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:8px;box-shadow:5px 5px 0 var(--ink);padding:12px 16px;font-weight:700}
-#places{display:grid;gap:10px}
-#places:empty::before{content:"Noch keine Orte gemerkt.";font-size:15px;opacity:.7}
-#places .row button:first-child{text-align:left;font-size:19px}
-#places .row button:last-child{flex:0 0 52px;padding:0;background:#ffd0cc}
 
 /* Search screen */
 #searchScreen{gap:12px}
@@ -94,6 +93,8 @@ label{font-weight:800}
 .aligned #speed{opacity:1}
 .sfx{opacity:0;transition:opacity .2s}
 .aligned .sfx{opacity:1}
+.sfx.shout{animation:shout 1.2s ease-out}
+@keyframes shout{0%{opacity:0}10%,70%{opacity:1}100%{opacity:0}}
 svg text{font-family:var(--comic);font-weight:900}
 .sfx text{font-size:27px;text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
 #art{transform:scale(.9)}
@@ -155,7 +156,6 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.7" fill="#11111124"/></pattern>
-    <pattern id="rauten" width="10" height="12" patternUnits="userSpaceOnUse"><rect width="10" height="12" fill="#fff"/><path d="M5 0L10 6 5 12 0 6Z" fill="#2a7fd4"/></pattern>
 
     <!-- Pizza slice -->
     <g id="pizzaArt" stroke="#111" stroke-linejoin="round" stroke-linecap="round">
@@ -177,19 +177,20 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
       <path d="M-14-40l10-30" fill="none" stroke="#fff" stroke-width="4" opacity=".6"/>
     </g>
 
-    <!-- Beer bottle, crown cap first -->
-    <g id="beerArt" stroke="#111" stroke-linejoin="round" stroke-linecap="round">
-      <rect x="-16" y="-34" width="56" height="128" rx="18" fill="#0000002e" stroke="none"/>
-      <path d="M-9-80V-60C-9-44-26-38-26-14V76Q-26 88-14 88H14Q26 88 26 76V-14C26-38 9-44 9-60V-80Z" fill="#7d3f0e" stroke-width="4"/>
-      <path d="M-19-4V74Q-19 81-12 81H12Q19 81 19 74V-4Z" fill="#c5711d" stroke="none" opacity=".75"/>
-      <path d="M-9-80H9V-62H-9Z" fill="#e8b923" stroke-width="3"/>
-      <path d="M-13-80V-89L-9-93-5-89-1-93 3-89 7-93 11-89 13-89V-80Z" fill="#d9a520" stroke-width="3"/>
-      <rect x="-23" y="6" width="46" height="50" rx="6" fill="#fff4d6" stroke-width="3"/>
-      <rect x="-21" y="8" width="42" height="12" fill="url(#rauten)" stroke="none"/>
-      <path d="M-23 20H23" stroke-width="2.5"/>
-      <text y="41" text-anchor="middle" font-size="17" fill="#111" stroke="none">BIER</text>
-      <path d="M-17-6V-2M-17 62V70M-4-74V-66" fill="none" stroke="#fff" stroke-width="5" opacity=".55"/>
-      <g fill="#fff" stroke="none" opacity=".7"><circle cx="16" cy="64" r="2.4"/><circle cx="11" cy="72" r="1.6"/><circle cx="-12" cy="-12" r="2"/><circle cx="5" cy="-46" r="1.6"/></g>
+    <!-- Doner spit: the skewer's point shows the way -->
+    <g id="doenerArt" stroke="#111" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M-36-54L56-54 38 74-18 74Z" fill="#0000002e" stroke="none"/>
+      <path d="M-4-96L0-104 4-96V-62H-4Z" fill="#d8dde3" stroke-width="3"/>
+      <path d="M-46-62Q0-72 46-62L30 66Q0 72-30 66Z" fill="#b5652a" stroke-width="4"/>
+      <path d="M-40-50Q0-58 40-50M-37-34Q0-42 37-34M-35-18Q0-25 35-18M-33-2Q0-9 33-2M-31 14Q0 8 31 14M-29 30Q0 24 29 30M-28 46Q0 40 28 46" fill="none" stroke="#7a3d12" stroke-width="3"/>
+      <path d="M-44-58Q-36-20-32 60M-38-46Q-32-10-28 50" fill="none" stroke="#e08a3c" stroke-width="5" opacity=".8"/>
+      <path d="M36-58Q30-20 26 60" fill="none" stroke="#6a300c" stroke-width="6" opacity=".55"/>
+      <g fill="#f2b061" stroke="none"><circle cx="-14" cy="-40" r="2.4"/><circle cx="12" cy="-26" r="2"/><circle cx="-8" cy="4" r="2.2"/><circle cx="16" cy="24" r="2"/><circle cx="-14" cy="38" r="1.8"/></g>
+      <path d="M-46-62Q0-72 46-62Q0-54-46-62Z" fill="#d17a36" stroke-width="3"/>
+      <path d="M-4 66H4V82H-4Z" fill="#d8dde3" stroke-width="3"/>
+      <ellipse cy="84" rx="36" ry="8" fill="#c9ced6" stroke-width="3.5"/>
+      <path d="M-24 82Q0 86 24 82" fill="none" stroke="#fff" stroke-width="2.5" opacity=".8"/>
+      <path d="M-1-100V-66" fill="none" stroke="#fff" stroke-width="2" opacity=".9"/>
     </g>
 
     <!-- Duck made of salad leaves, seen from above, carrot beak first -->
@@ -256,23 +257,17 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
 </section>
 
 <main id="homeScreen" hidden>
-  <header>
-    <h1>Heiß oder kalt</h1>
-    <svg viewBox="-70 -100 140 190" aria-hidden="true"><use href="#pizzaArt"/></svg>
-  </header>
-  <p class="bubble down">Folge der Spitze. Je näher du kommst, desto heißer wird es.</p>
+  <div class="topbar"><button id="homeMusic" class="pill" aria-pressed="true">Musik an</button></div>
+  <h1>Heiß oder kalt</h1>
+  <p class="bubble down">Irgendwo da draußen wartet ein Ziel. Folge der Spitze, je näher du kommst, desto heißer wird’s!</p>
   <p id="message" role="alert" hidden></p>
-  <form id="targetForm" class="panel">
-    <label for="targetInput">Zielkoordinate</label>
-    <input id="targetInput" autocomplete="off" value="54.08607931947831, 12.113417840513561" placeholder="54.0861, 12.1134">
-    <button class="main">Los geht’s!</button>
-    <p class="note">Achte unterwegs auf den Verkehr.</p>
-  </form>
-  <section class="panel">
-    <h2>Gemerkte Orte</h2>
-    <div id="places"></div>
-    <button id="saveHere" style="width:100%;margin-top:12px">Aktuelle Position merken</button>
-  </section>
+  <button id="go" class="go" aria-label="Los geht’s!">
+    <svg viewBox="-150 -95 300 190" aria-hidden="true">
+      <path data-burst="140 102 16" transform="scale(1 .62)" fill="#ffd23f" stroke="#111" stroke-width="6" stroke-linejoin="round"/>
+      <text text-anchor="middle" dominant-baseline="central" font-size="46" fill="#fff" stroke="#111" stroke-width="8" paint-order="stroke">Los geht’s!</text>
+    </svg>
+  </button>
+  <p class="note hint-traffic">Achte unterwegs auf den Verkehr.</p>
 </main>
 
 <main id="searchScreen" hidden>
@@ -290,7 +285,7 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
       <path id="gap" fill="none" stroke="#ff3b30" stroke-width="8" stroke-linecap="round"/>
       <path d="M0-149l13-21h-26z" fill="#ffd23f" stroke="#111" stroke-width="4" stroke-linejoin="round"/>
       <g id="pointer"><g id="popper"><use id="art" href="#pizzaArt"/></g></g>
-      <g class="sfx" transform="translate(122 -126) rotate(14)">
+      <g id="sfx" class="sfx" transform="translate(122 -126) rotate(14)">
         <path data-burst="56 36 12" fill="#ffd23f" stroke="#111" stroke-width="4" stroke-linejoin="round"/>
         <text id="sfxText">Scusi!</text>
       </g>
@@ -331,13 +326,14 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
 {
 const $ = id => document.getElementById(id);
 const FOUND_RADIUS = 10;
-const STORAGE_KEY = 'hot-cold-places';
+const TARGET = { lat: 54.08607931947831, lng: 12.113417840513561 };
 const TEMPS = [[0.15, 'Eiskalt'], [0.35, 'Kalt'], [0.55, 'Lauwarm'], [0.75, 'Warm'], [0.9, 'Heiß!'], [2, 'Kochend heiß!']];
 // Three stages on the way to the target, from far to near
 const THEMES = [
-  { name: 'pizza', from: 0, art: '#pizzaArt', sfx: 'Scusi!', banner: 'Scusi, scusi!' },
-  { name: 'beer', from: 0.4, art: '#beerArt', sfx: 'Prost!', banner: 'O’zapft is!' },
-  { name: 'duck', from: 0.75, art: '#duckArt', sfx: 'Quak!', banner: 'Quak quak!' }
+// shout: milliseconds between exclamations at the start and at the end of the stage, so they come faster as you close in
+  { name: 'pizza', from: 0, art: '#pizzaArt', sfx: 'Scusi!', banner: 'Scusi, scusi!', shout: [7000, 4000] },
+  { name: 'doener', from: 0.4, art: '#doenerArt', sfx: 'Yalla!', banner: 'Yalla, yalla!', shout: [5000, 2500] },
+  { name: 'duck', from: 0.75, art: '#duckArt', sfx: 'Quak!', banner: 'Quak quak!', shout: [3000, 600] }
 ];
 const HYSTERESIS = 0.06;
 const rad = d => d * Math.PI / 180;
@@ -371,26 +367,6 @@ function bearingBetween(a, b) {
   const x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) -
     Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(dLng);
   return (deg(Math.atan2(y, x)) + 360) % 360;
-}
-
-// Accepts decimal pairs, German decimal commas, DMS and long Google Maps links
-function parseTarget(text) {
-  const num = s => parseFloat(String(s || 0).replace(',', '.'));
-  let lat, lng;
-  const dms = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*°\s*(?:(\d+(?:[.,]\d+)?)\s*['′’])?\s*(?:(\d+(?:[.,]\d+)?)\s*["″”])?\s*([NSEOW])/gi)];
-  if (dms.length === 2) {
-    [lat, lng] = dms.map(m => (num(m[1]) + num(m[2]) / 60 + num(m[3]) / 3600) * (/[SW]/i.test(m[4]) ? -1 : 1));
-  } else {
-    const match = text.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/) ||
-      text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ||
-      text.match(/^\s*(-?\d+,\d+)\s*[,;\s]\s*(-?\d+,\d+)\s*$/) ||
-      text.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/) ||
-      (/^https?:/.test(text.trim()) && text.match(/(-?\d+\.\d+)(?:,|%2C)\+?(-?\d+\.\d+)/i));
-    if (!match) return null;
-    lat = num(match[1]);
-    lng = num(match[2]);
-  }
-  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
 }
 
 function formatDistance(m) {
@@ -434,7 +410,7 @@ function enterStage(stage, now) {
   $('bannerSub').textContent = previous === null ? 'Los geht’s!' : stage > previous ? 'Es wird wärmer!' : 'Es wird kälter!';
   restartAnimation($('banner'), 'show');
   themeSound(stage, true);
-  game.nextVoice = now + 12000;
+  game.nextVoice = now + THEMES[stage].shout[0];
   navigator.vibrate?.([60, 40, 60]);
 }
 
@@ -442,15 +418,6 @@ function geoErrorText(error) {
   if (!isSecureContext) return 'GPS geht nur über https. Lade die Datei auf einen Webspace und öffne sie dort.';
   if (error && error.code === 1) return 'Der Standort ist blockiert. Erlaube ihn in den Einstellungen des Browsers und versuche es noch einmal.';
   return 'Kein GPS-Signal. Geh nach draußen und versuche es noch einmal.';
-}
-
-function locate() {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(null);
-    navigator.geolocation.getCurrentPosition(
-      p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }), reject,
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 3000 });
-  });
 }
 
 function onOrientation(e) {
@@ -628,8 +595,10 @@ function say(text, lang) {
 function themeSound(stage, entering) {
   const name = THEMES[stage].name;
   if (name === 'pizza') say('Scusi, scusi!', 'it-IT');
-  else if (name === 'beer') say(entering ? 'O’zapft is! Prost!' : (Math.random() < 0.5 ? 'O’zapft is!' : 'Prost!'), 'de-DE');
-  else chatter();
+  else if (name === 'doener') say('Yalla, yalla!', 'de-DE');
+  else if (entering) chatter();
+  else for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) quack(i * 0.17, 0.85 + Math.random() * 0.45);
+  restartAnimation($('sfx'), 'shout');
 }
 
 // The ticking that speeds up as you get closer, in the sound of each theme
@@ -637,9 +606,10 @@ function pulse(stage, aligned) {
   const name = THEMES[stage].name;
   if (name === 'pizza') {
     for (let i = 0; i < 3; i++) tone(aligned ? 784 : 523, i * 0.045, 0.045, 'triangle', 0.22);
-  } else if (name === 'beer') {
-    tone(aligned ? 3300 : 2600, 0, 0.2, 'sine', 0.16);
-    tone(aligned ? 4950 : 3900, 0, 0.12, 'sine', 0.07);
+  } else if (name === 'doener') {
+    // Shaving meat off the spit: a short knife swish
+    noiseBurst(0, 0.07, 0.5, aligned ? 9000 : 6000);
+    tone(aligned ? 1900 : 1500, 0, 0.05, 'triangle', 0.1);
   } else {
     quack(0, aligned ? 1.25 : 0.85 + Math.random() * 0.3);
   }
@@ -681,7 +651,9 @@ function render(now) {
   if (stage !== game.stage) enterStage(stage, now);
   else if (now >= game.nextVoice) {
     themeSound(stage, false);
-    game.nextVoice = now + (THEMES[stage].name === 'duck' ? 7000 : 12000);
+    const [slow, fast] = THEMES[stage].shout;
+    const progress = clamp((heat - THEMES[stage].from) / ((THEMES[stage + 1]?.from ?? 1) - THEMES[stage].from), 0, 1);
+    game.nextVoice = now + slow - (slow - fast) * progress;
   }
 
   const aligned = heading !== null && Math.abs(relative) < 15;
@@ -703,59 +675,12 @@ function render(now) {
   }
 }
 
-/* ---------- Saved places ---------- */
-
-function loadPlaces() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; }
-}
-
-function storePlaces(places) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(places)); }
-  catch { showMessage('Dein Browser erlaubt hier kein Speichern.'); }
-  renderPlaces();
-}
-
-function renderPlaces() {
-  const places = loadPlaces();
-  $('places').replaceChildren(...places.map((place, i) => {
-    const row = document.createElement('div');
-    row.className = 'row';
-    const go = document.createElement('button');
-    go.textContent = place.name;
-    go.onclick = async () => { await enableSensors(); startSearch(place); };
-    const remove = document.createElement('button');
-    remove.textContent = '×';
-    remove.setAttribute('aria-label', place.name + ' löschen');
-    remove.onclick = () => storePlaces(places.filter((_, k) => k !== i));
-    row.append(go, remove);
-    return row;
-  }));
-}
-
-async function withPosition(button, action) {
-  const label = button.textContent;
-  button.disabled = true;
-  button.textContent = 'Suche GPS';
-  showMessage('');
-  try { action(await locate()); }
-  catch (error) { showMessage(geoErrorText(error)); }
-  button.disabled = false;
-  button.textContent = label;
-}
-
-$('targetForm').onsubmit = async e => {
-  e.preventDefault();
-  const target = parseTarget($('targetInput').value);
-  if (!target) return showMessage('Diese Koordinate verstehe ich nicht. Beispiel 54.0861, 12.1134');
-  $('targetInput').blur();
+// The intro music keeps playing on the start page and fades out here
+$('go').onclick = async () => {
+  fadeOutMusic();
   await enableSensors();
-  startSearch(target);
+  startSearch(TARGET);
 };
-
-$('saveHere').onclick = e => withPosition(e.currentTarget, here => {
-  const name = 'Ort vom ' + new Date().toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
-  storePlaces([{ ...here, name }, ...loadPlaces()].slice(0, 12));
-});
 
 $('stop').onclick = stopSearch;
 $('again').onclick = stopSearch;
@@ -934,7 +859,6 @@ function unlockGame() {
   $('bannerSub').textContent = 'Geheimnis gelüftet';
   restartAnimation($('banner'), 'show');
   setTimeout(() => {
-    stopMusic();
     intro.running = false;
     showScreen('homeScreen');
   }, 2300);
@@ -1067,7 +991,8 @@ MELODY.forEach((bar, b) => {
   let pos = b * 4;
   for (const [note, len] of bar) { if (note) MELODY_STEPS[pos] = [note, len]; pos += len; }
 });
-const music = { on: true, timer: null, step: 0, next: 0, out: null };
+// wanted: the music belongs on screen right now (from the intro start until "Los geht's!")
+const music = { on: true, wanted: false, timer: null, step: 0, next: 0, out: null };
 
 function musicNote(freq, t, length, type, volume) {
   const osc = audio.createOscillator();
@@ -1118,6 +1043,8 @@ function startMusic() {
     music.out.gain.value = 1;
     music.out.connect(audio.destination);
   }
+  music.out.gain.cancelScheduledValues(audio.currentTime);
+  music.out.gain.setValueAtTime(1, audio.currentTime);
   music.step = 0;
   music.next = audio.currentTime + 0.1;
   music.timer = setInterval(scheduleMusic, 50);
@@ -1128,30 +1055,46 @@ function stopMusic() {
   music.timer = null;
 }
 
+// Let the music die away instead of cutting it off
+function fadeOutMusic(seconds = 2.5) {
+  music.wanted = false;
+  if (!music.timer || !music.out) return stopMusic();
+  const t = audio.currentTime;
+  music.out.gain.cancelScheduledValues(t);
+  music.out.gain.setValueAtTime(music.out.gain.value, t);
+  music.out.gain.linearRampToValueAtTime(0.0001, t + seconds);
+  setTimeout(() => { if (!music.wanted) stopMusic(); }, seconds * 1000 + 100);
+}
+
 $('introGo').onclick = () => {
   unlockAudio();
   $('introStart').hidden = true;
   intro.armed = true;
+  music.wanted = true;
   startMusic();
 };
-$('music').onclick = e => {
+// The same music switch sits on the intro and on the start page
+function toggleMusic() {
   music.on = !music.on;
-  if (music.on && intro.armed) startMusic(); else stopMusic();
-  e.currentTarget.textContent = music.on ? 'Musik an' : 'Musik aus';
-  e.currentTarget.setAttribute('aria-pressed', music.on);
-};
+  if (music.on && music.wanted) startMusic(); else stopMusic();
+  for (const id of ['music', 'homeMusic']) {
+    $(id).textContent = music.on ? 'Musik an' : 'Musik aus';
+    $(id).setAttribute('aria-pressed', music.on);
+  }
+}
+$('music').onclick = toggleMusic;
+$('homeMusic').onclick = toggleMusic;
 scene.addEventListener('pointerdown', shoot);
 addEventListener('resize', layoutScene);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopMusic();
-  else if (intro.armed && intro.running) { audio?.resume(); startMusic(); }
+  else if (music.wanted) { audio?.resume(); startMusic(); }
 });
 
 layoutScene();
 buildSky();
 requestAnimationFrame(introLoop);
 
-renderPlaces();
 if (!isSecureContext) showMessage(geoErrorText());
 }
 </script>
