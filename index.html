@@ -470,12 +470,18 @@ function onOrientation(e) {
   lastCompassTime = performance.now();
 }
 
-// Must run directly inside a tap, otherwise iOS refuses the permission prompt and stays silent
-async function enableSensors() {
+// Must run inside a tap. The "playback" session keeps iPhones playing sound with the silent switch on.
+function unlockAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
   try {
     audio ||= new (window.AudioContext || window.webkitAudioContext)();
     audio.resume();
   } catch {}
+}
+
+// Must run directly inside a tap, otherwise iOS refuses the permission prompt and stays silent
+async function enableSensors() {
+  unlockAudio();
   try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {}
   try { await window.DeviceOrientationEvent?.requestPermission?.(); } catch {}
   if (compassListening) return;
@@ -912,7 +918,7 @@ function shoot(e) {
   intro.hits++;
   intro.streak = target.kind === 'yellow' ? intro.streak + 1 : 0;
   $('score').textContent = `Treffer ${intro.hits}`;
-  popText(x, y - 30, 'Zack!', '#ffd23f');
+  popText(x, y - 30, 'Quak!', '#ffd23f');
   leafBurst(x, y, target.palette);
   quack(0.03, 1.1);
   whistle(0.15);
@@ -1080,12 +1086,13 @@ function musicNote(freq, t, length, type, volume) {
 function playStep(step, t) {
   const pos = step % 4;
   const [root, fifth, chord] = CHORD_NOTES[CHORDS[Math.floor(step / 4)]];
-  // Oom-pah: bass on the beats, a short chord on the off-beats
-  if (pos === 0 || pos === 2) musicNote(midiFreq(pos ? fifth : root), t, 0.17, 'triangle', 0.32);
-  else for (const m of chord) musicNote(midiFreq(m), t, 0.08, 'square', 0.03);
+  // Oom-pah: bass on the beats, a short chord on the off-beats.
+  // The bass sits an octave up and uses a square wave so small phone speakers can play it.
+  if (pos === 0 || pos === 2) musicNote(midiFreq((pos ? fifth : root) + 12), t, 0.17, 'square', 0.11);
+  else for (const m of chord) musicNote(midiFreq(m), t, 0.08, 'square', 0.045);
   const melody = MELODY_STEPS[step];
   if (melody) {
-    const osc = musicNote(midiFreq(melody[0]), t, melody[1] * EIGHTH * 0.9, 'square', 0.07);
+    const osc = musicNote(midiFreq(melody[0]), t, melody[1] * EIGHTH * 0.9, 'square', 0.17);
     osc.detune.setValueAtTime(-30, t);
     osc.detune.linearRampToValueAtTime(0, t + 0.04);
   }
@@ -1108,7 +1115,7 @@ function startMusic() {
   if (!audio || music.timer || !music.on) return;
   if (!music.out) {
     music.out = audio.createGain();
-    music.out.gain.value = 0.7;
+    music.out.gain.value = 1;
     music.out.connect(audio.destination);
   }
   music.step = 0;
@@ -1122,10 +1129,7 @@ function stopMusic() {
 }
 
 $('introGo').onclick = () => {
-  try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
-  } catch {}
+  unlockAudio();
   $('introStart').hidden = true;
   intro.armed = true;
   startMusic();
