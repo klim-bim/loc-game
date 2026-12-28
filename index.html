@@ -333,7 +333,7 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
 </main>
 
 <!-- Raise with every change that is pushed -->
-<div id="version">v1.12 · 28.12.2026</div>
+<div id="version">v1.13 · 28.12.2026</div>
 
 <div id="banner" aria-live="polite">
   <svg viewBox="-200 -120 400 240">
@@ -859,7 +859,7 @@ $('speed').innerHTML = Array.from({ length: 46 }, (_, i) => {
 /* ---------- Intro: duck shooting gallery ---------- */
 
 // The secret: only this many yellow ducks hit in a row, with no other color in between, open the real game
-const UNLOCK_STREAK = 2;
+const UNLOCK_STREAK = 8;
 const YELLOW_CHANCE = 0.32;
 const DUCK_PALETTES = {
   yellow: { leaf: '#ffe14d', dark: '#e2b500', light: '#fff5bd', line: '#7a5c00' },
