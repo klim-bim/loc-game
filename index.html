@@ -154,6 +154,12 @@ svg text{font-family:var(--comic);font-weight:900}
 dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:0;font-size:20px}
 dt{font-weight:700}
 dd{margin:0;font-family:var(--comic);font-size:24px}
+/* Version label, so you can tell which state is loaded */
+#version{
+  position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:6;pointer-events:none;
+  background:#fff;border:2px solid var(--ink);border-radius:6px;padding:1px 6px 0;
+  font:700 12px/1.4 system-ui,sans-serif;color:var(--ink);opacity:.8;
+}
 @media (prefers-reduced-motion:reduce){.aligned #art,#popper.pop{animation:none}}
 </style>
 </head>
@@ -325,6 +331,9 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
   </dl>
   <button id="again" class="main">Neue Suche</button>
 </main>
+
+<!-- Raise with every change that is pushed -->
+<div id="version">v1.10 · 28.12.2026</div>
 
 <div id="banner" aria-live="polite">
   <svg viewBox="-200 -120 400 240">
