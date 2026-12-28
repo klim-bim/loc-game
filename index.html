@@ -144,6 +144,13 @@ svg text{font-family:var(--comic);font-weight:900}
 #foundScreen{justify-content:center;align-items:stretch}
 #foundScreen .hero{width:min(80%,300px);margin:0 auto;overflow:visible}
 #foundScreen h1{text-align:center;transform:rotate(-3deg)}
+#secret{text-align:center;transform:rotate(-2deg);animation:secret .8s cubic-bezier(.3,1.6,.5,1)}
+#secret p{margin:0;font-family:var(--comic);font-size:28px;text-transform:uppercase}
+#secret strong{
+  display:block;font-family:var(--comic);font-size:clamp(96px,32vw,150px);line-height:1;color:var(--red);
+  -webkit-text-stroke:4px var(--ink);paint-order:stroke fill;text-shadow:6px 6px 0 var(--ink);
+}
+@keyframes secret{0%{transform:scale(0) rotate(-180deg)}100%{transform:scale(1) rotate(-2deg)}}
 dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:0;font-size:20px}
 dt{font-weight:700}
 dd{margin:0;font-family:var(--comic);font-size:24px}
@@ -306,6 +313,11 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
     <use href="#duckArt" transform="rotate(-12) scale(.95)"/>
   </svg>
   <h1>Gefunden!</h1>
+  <button id="reveal" class="main">Geheimnis lüften</button>
+  <div id="secret" class="panel" hidden>
+    <p>Bestelle Gericht:</p>
+    <strong>U4</strong>
+  </div>
   <dl class="panel">
     <dt>Zeit</dt><dd id="resultTime"></dd>
     <dt>Gelaufen</dt><dd id="resultWalked"></dd>
@@ -335,7 +347,7 @@ const TEMPS = [[0.15, 'Eiskalt'], [0.35, 'Kalt'], [0.55, 'Lauwarm'], [0.75, 'War
 const THEMES = [
   { name: 'pizza', goal: { lat: 54.08805764426982, lng: 12.112519545930052 }, art: '#pizzaArt', sfx: 'Scusi!', banner: 'Scusi, scusi!', shout: [7000, 4000] },
   { name: 'doener', goal: { lat: 54.086695328068295, lng: 12.111770734048873 }, art: '#doenerArt', sfx: 'Yalla!', banner: 'Yalla, yalla!', shout: [5000, 2500] },
-  { name: 'duck', goal: TARGET, art: '#duckArt', sfx: 'Quak!', banner: 'Quak quak!', shout: [3000, 600] }
+  { name: 'duck', goal: TARGET, art: '#duckArt', sfx: 'Quak!', banner: 'Quak quak!', shout: [3000, 1500] }
 ];
 const rad = d => d * Math.PI / 180;
 const deg = r => r * 180 / Math.PI;
@@ -396,13 +408,14 @@ function enterStage(stage) {
   const previous = game.stage;
   const theme = THEMES[stage];
   game.stage = stage;
-  $('claimFound').textContent = stage < THEMES.length - 1 ? 'Station erreicht!' : 'Ich hab’s gefunden!';
   document.body.dataset.theme = theme.name;
   $('art').setAttribute('href', theme.art);
   $('sfxText').textContent = theme.sfx;
   restartAnimation($('popper'), 'pop');
   $('bannerTitle').textContent = theme.banner;
-  $('bannerSub').textContent = previous === null ? 'Los geht’s!' : 'Station erreicht!';
+  // Only the start says anything more: a new theme should come as a surprise
+  $('bannerSub').textContent = previous === null ? 'Los geht’s!' : '';
+  $('bannerTitle').setAttribute('y', previous === null ? -8 : 14);
   restartAnimation($('banner'), 'show');
   themeSound(stage, true);
   navigator.vibrate?.([60, 40, 60]);
@@ -443,13 +456,6 @@ function unlockAudio() {
 // Must run directly inside a tap, otherwise iOS refuses the permission prompt and stays silent
 async function enableSensors() {
   unlockAudio();
-  // A silent utterance inside the tap allows speech later on iPhones
-  try {
-    const u = new SpeechSynthesisUtterance(' ');
-    u.volume = 0;
-    speechSynthesis.speak(u);
-    loadVoices();
-  } catch {}
   try { await window.DeviceOrientationEvent?.requestPermission?.(); } catch {}
   if (compassListening) return;
   compassListening = true;
@@ -524,7 +530,6 @@ function endTracking() {
   wakeLock = null;
   game = null;
   document.body.classList.remove('aligned');
-  try { speechSynthesis.cancel(); } catch {}
 }
 
 function stopSearch() {
@@ -540,6 +545,8 @@ function finish() {
   $('resultDirect').textContent = formatDistance(game.start ? distanceBetween(game.start, TARGET) : 0);
   endTracking();
   document.body.dataset.theme = 'duck';
+  $('reveal').hidden = false;
+  $('secret').hidden = true;
   showScreen('foundScreen');
   chatter();
   [523, 659, 784, 1047].forEach((f, i) => tone(f, 1.1 + i * 0.13, 0.2));
@@ -593,52 +600,100 @@ function chatter() {
   }
 }
 
-let voices = [];
-function loadVoices() {
-  try { voices = speechSynthesis.getVoices(); } catch {}
-}
-try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch {}
-loadVoices();
+/* ---------- Theme jingles ---------- */
 
-// Prefer the wanted language, else any German voice. Asking for a language the phone
-// has no voice for makes some phones stay silent.
-function pickVoice(lang) {
-  const norm = v => v.lang.replace('_', '-');
-  return voices.find(v => norm(v) === lang) || voices.find(v => norm(v).startsWith(lang.slice(0, 2))) ||
-    voices.find(v => norm(v).startsWith('de')) || null;
-}
+const hz = midi => 440 * 2 ** ((midi - 69) / 12);
 
-function say(text, lang) {
-  if (!soundOn || !window.speechSynthesis) return;
-  if (!voices.length) loadVoices();
-  const u = new SpeechSynthesisUtterance(text);
-  const voice = pickVoice(lang);
-  if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = voices.length ? lang : 'de-DE';
-  u.volume = 1;
-  u.rate = 1.05;
-  u.pitch = 1.15;
-  speechSynthesis.resume();
-  // Chrome drops an utterance spoken right after cancel(), so wait a moment when something was still talking
-  if (speechSynthesis.speaking || speechSynthesis.pending) {
-    speechSynthesis.cancel();
-    setTimeout(() => speechSynthesis.speak(u), 80);
-  } else speechSynthesis.speak(u);
+// A reedy horn: sawtooth through a band-pass, with a little vibrato
+function reed(frequency, delay, length, volume = 0.22) {
+  if (!soundOn || !audio) return;
+  const t = audio.currentTime + delay;
+  const osc = audio.createOscillator();
+  const lfo = audio.createOscillator();
+  const depth = audio.createGain();
+  const filter = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.value = frequency;
+  lfo.frequency.value = 6;
+  depth.gain.value = frequency * 0.012;
+  lfo.connect(depth).connect(osc.frequency);
+  filter.type = 'bandpass';
+  filter.frequency.value = frequency * 2.5;
+  filter.Q.value = 1.4;
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(volume, t + 0.02);
+  gain.gain.setValueAtTime(volume, t + length * 0.7);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  osc.connect(filter).connect(gain).connect(audio.destination);
+  osc.start(t); lfo.start(t);
+  osc.stop(t + length); lfo.stop(t + length);
 }
 
-// Each shout also gets a short sound of its own, so it is heard even where the phone has no speech voice
+// A long ringing gong: a few detuned low sines with a slow fade
+function gong(delay, volume = 0.35) {
+  if (!soundOn || !audio) return;
+  const t = audio.currentTime + delay;
+  [[98, 1], [131.5, 0.5], [196.8, 0.35], [283, 0.2]].forEach(([f, v]) => {
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f * 1.02, t);
+    osc.frequency.exponentialRampToValueAtTime(f, t + 0.3);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume * v, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 1.6);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t);
+    osc.stop(t + 1.6);
+  });
+  noiseBurst(delay, 0.08, 0.25, 3000);
+}
+
+// Each jingle is about one second long; notes as [midi, start in beats, length in beats]
+function playNotes(notes, beat, voice) {
+  notes.forEach(([m, at, len]) => voice(hz(m), at * beat, len * beat));
+}
+
+// Tarantella on the mandolin: fast plucks, the last note trembles
+function italianJingle() {
+  const beat = 0.11;
+  const pluck = (f, d, l) => { tone(f, d, Math.min(l, 0.12), 'triangle', 0.3); tone(f * 2, d, 0.05, 'sine', 0.08); };
+  playNotes([[76, 0, 1], [81, 1, 1], [84, 2, 1], [83, 3, 1], [81, 4, 1], [80, 5, 1]], beat, pluck);
+  for (let i = 0; i < 6; i++) pluck(hz(81), (6 + i * 0.5) * beat, 0.5 * beat);
+  // Oom-pah bass
+  [[45, 0], [57, 1.5], [52, 3], [57, 4.5], [45, 6]].forEach(([m, at]) => tone(hz(m), at * beat, 0.12, 'triangle', 0.3));
+}
+
+// A zurna line in the Hicaz mode (with its wide step), over a darbuka "dum-tek-tek"
+function turkishJingle() {
+  const beat = 0.12;
+  playNotes([[69, 0, 1], [70, 1, 0.5], [69, 1.5, 0.5], [66, 2, 1], [67, 3, 0.5], [66, 3.5, 0.5], [63, 4, 1], [62, 5, 3]], beat,
+    (f, d, l) => reed(f, d, l * 0.95));
+  [[0, 'dum'], [1.5, 'tek'], [2, 'tek'], [3, 'dum'], [4.5, 'tek'], [5, 'tek'], [6, 'dum']].forEach(([at, hit]) => {
+    if (hit === 'dum') tone(98, at * beat, 0.2, 'sine', 0.55);
+    else noiseBurst(at * beat, 0.05, 0.4, 7000);
+  });
+}
+
+// A koto run on the pentatonic scale, closed by a gong
+function asianJingle() {
+  const beat = 0.1;
+  const koto = (f, d) => { tone(f, d, 0.35, 'triangle', 0.26); tone(f * 3, d, 0.08, 'sine', 0.06); };
+  playNotes([[74, 0, 1], [76, 1, 1], [79, 2, 1], [81, 3, 1], [79, 4, 1], [76, 5, 1], [81, 6, 1], [86, 7, 2]], beat, koto);
+  gong(7 * beat);
+}
+
+// Each theme has its own jingle; the duck stage also quacks
 function themeSound(stage, entering) {
   const name = THEMES[stage].name;
-  if (name === 'pizza') {
-    [659, 784, 659, 1047].forEach((f, i) => tone(f, i * 0.07, 0.09, 'triangle', 0.25));
-    say('Scusi, scusi!', 'it-IT');
-  } else if (name === 'doener') {
-    // Darbuka-like "dum-tek-tek"
-    tone(110, 0, 0.18, 'sine', 0.6);
-    noiseBurst(0.16, 0.05, 0.4, 7000);
-    noiseBurst(0.26, 0.05, 0.4, 7000);
-    say('Yalla, yalla!', 'de-DE');
-  } else if (entering) chatter();
-  else for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) quack(i * 0.17, 0.85 + Math.random() * 0.45);
+  if (name === 'pizza') italianJingle();
+  else if (name === 'doener') turkishJingle();
+  else {
+    asianJingle();
+    if (entering) chatter();
+    else quack(1.0, 0.9 + Math.random() * 0.3);
+  }
   restartAnimation($('sfx'), 'shout');
 }
 
@@ -732,9 +787,16 @@ $('go').onclick = async () => {
 $('stop').onclick = stopSearch;
 $('again').onclick = stopSearch;
 $('claimFound').onclick = reachGoal;
+$('reveal').onclick = () => {
+  $('reveal').hidden = true;
+  $('secret').hidden = false;
+  noiseBurst(0, 0.5, 0.35, 5000);
+  [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.15 + i * 0.1, 0.25, 'square', 0.12));
+  gong(0.7);
+  navigator.vibrate?.([40, 30, 40, 30, 200]);
+};
 $('sound').onclick = e => {
   soundOn = !soundOn;
-  if (!soundOn) try { speechSynthesis.cancel(); } catch {}
   e.currentTarget.textContent = soundOn ? 'Ton an' : 'Ton aus';
   e.currentTarget.setAttribute('aria-pressed', soundOn);
 };
