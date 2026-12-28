@@ -122,6 +122,23 @@ svg text{font-family:var(--comic);font-weight:900}
   100%{opacity:0;transform:scale(1.35)}
 }
 
+/* Intro: salad duck shooting gallery */
+#duckScreen{
+  position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;
+  background-color:#5cc8ff;
+  background-image:radial-gradient(circle,#ffffff40 1.7px,transparent 2.2px),linear-gradient(#2f9cf0,#a6e4ff);
+  background-size:13px 13px,100% 100%;
+}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:none}
+.hud>*{pointer-events:auto}
+#score{background:#fff;border:3px solid var(--ink);border-radius:10px;box-shadow:4px 4px 0 var(--ink);padding:6px 14px 4px;font-family:var(--comic);font-size:24px;text-transform:uppercase}
+#music{min-height:46px;font-size:18px;padding:6px 14px}
+#introStart{position:absolute;inset:0;display:grid;place-content:center;gap:22px;padding:24px;max-width:460px;margin:auto;text-align:center}
+#introStart h1{font-size:clamp(42px,12vw,60px)}
+.hitfx{transform-box:fill-box;transform-origin:center;animation:hitfx .65s ease-out forwards}
+@keyframes hitfx{0%{transform:scale(.3)}30%{transform:scale(1.1)}70%{opacity:1}100%{transform:scale(1);opacity:0}}
+
 /* Found screen */
 #foundScreen{justify-content:center;align-items:stretch}
 #foundScreen .hero{width:min(80%,300px);margin:0 auto;overflow:visible}
@@ -202,10 +219,43 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
       <path d="M-9-86h6M4-80h7M-10-74h6M3-91h5" fill="none" stroke="#c2560b" stroke-width="2"/>
       <path d="M-5-82v3M5-82v3" stroke="#111" stroke-width="2.5"/>
     </g>
+
+    <!-- Flying salad duck, side view facing right. Colors come from --leaf, --dark, --light, --line -->
+    <g id="flyDuck" stroke-linejoin="round" stroke-linecap="round" style="stroke:var(--line)">
+      <path data-leaf="34 9 3 .25" transform="translate(-28 -4) rotate(110)" style="fill:var(--dark)" stroke-width="3"/>
+      <path data-leaf="28 8 3 .25" transform="translate(-28 2) rotate(92)" style="fill:var(--dark)" stroke-width="3"/>
+      <path data-frilly="36 22 12 .12" style="fill:var(--leaf)" stroke-width="3.5"/>
+      <path data-frilly="22 11 8 .1" transform="translate(2 6)" style="fill:var(--light)" stroke="none"/>
+      <path d="M-26 0Q0 8 26-2" fill="none" style="stroke:var(--dark)" stroke-width="2"/>
+      <path data-frilly="16 15 9 .14" transform="translate(34 -20)" style="fill:var(--leaf)" stroke-width="3.5"/>
+      <path d="M44-25C54-29 64-25 67-20C64-14 54-12 45-15Z" fill="#ff8a1f" stroke="#111" stroke-width="3"/>
+      <path d="M52-24v4M58-22v4" stroke="#c2560b" stroke-width="1.6"/>
+      <circle cx="38" cy="-24" r="3.8" fill="#111" stroke="none"/>
+      <circle cx="39.3" cy="-25.3" r="1.3" fill="#fff" stroke="none"/>
+      <g class="wing" transform="translate(-4 -10)">
+        <path data-leaf="48 14 4 .3" transform="rotate(160)" style="fill:var(--dark)" stroke-width="3"/>
+        <path d="M0 4V42M0 16l-5 6M0 16l5 6M0 28l-5 6M0 28l5 6" transform="rotate(160)" fill="none" style="stroke:var(--line)" stroke-width="1.6" opacity=".6"/>
+      </g>
+    </g>
   </defs>
 </svg>
 
-<main id="homeScreen">
+<section id="duckScreen">
+  <svg id="scene" role="img" aria-label="Salat-Enten fliegen über den Himmel">
+    <g id="sun"></g><g id="clouds"></g><g id="flock"></g><g id="bits"></g><g id="hedge"></g><g id="fx"></g>
+  </svg>
+  <div class="hud">
+    <div id="score">Treffer 0</div>
+    <button id="music" aria-pressed="true">Musik an</button>
+  </div>
+  <div id="introStart">
+    <h1>Salat-Enten-Jagd</h1>
+    <p class="bubble down">Hol die Salat-Enten vom Himmel! Tippe auf eine Ente, um sie zu treffen.</p>
+    <button id="introGo" class="main">Los!</button>
+  </div>
+</section>
+
+<main id="homeScreen" hidden>
   <header>
     <h1>Heiß oder kalt</h1>
     <svg viewBox="-70 -100 140 190" aria-hidden="true"><use href="#pizzaArt"/></svg>
@@ -349,7 +399,7 @@ function formatDistance(m) {
 }
 
 function showScreen(id) {
-  for (const s of ['homeScreen', 'searchScreen', 'foundScreen']) $(s).hidden = s !== id;
+  for (const s of ['duckScreen', 'homeScreen', 'searchScreen', 'foundScreen']) $(s).hidden = s !== id;
   scrollTo(0, 0);
 }
 
@@ -740,11 +790,10 @@ function leaf(len, width, waves, amp) {
 
 for (const el of document.querySelectorAll('[data-frilly]')) el.setAttribute('d', frilly(...el.dataset.frilly.split(' ').map(Number)));
 for (const el of document.querySelectorAll('[data-leaf]')) el.setAttribute('d', leaf(...el.dataset.leaf.split(' ').map(Number)));
-for (const el of document.querySelectorAll('[data-burst]')) {
-  const [outer, inner, spikes] = el.dataset.burst.split(' ').map(Number);
-  el.setAttribute('d', 'M' + Array.from({ length: spikes * 2 }, (_, i) =>
-    polar(i % 2 ? inner : outer + (i % 4 ? 0 : 6), Math.PI * i / spikes)).join('L') + 'Z');
-}
+// Comic star burst with every other spike a little longer
+const burstPath = (outer, inner, spikes) => 'M' + Array.from({ length: spikes * 2 }, (_, i) =>
+  polar(i % 2 ? inner : outer + (i % 4 ? 0 : 6), Math.PI * i / spikes)).join('L') + 'Z';
+for (const el of document.querySelectorAll('[data-burst]')) el.setAttribute('d', burstPath(...el.dataset.burst.split(' ').map(Number)));
 
 $('rose').innerHTML = Array.from({ length: 72 }, (_, i) =>
   `<path d="M0-${i % 6 ? 122 : 128}V-${i % 6 ? 114 : 110}" stroke="#111" stroke-width="${i % 6 ? 2 : 4}" stroke-linecap="round" transform="rotate(${i * 5})"/>`).join('') +
@@ -757,6 +806,346 @@ $('speed').innerHTML = Array.from({ length: 46 }, (_, i) => {
   const outer = 182 + (i * 11) % 22;
   return `<path d="M${polar(inner, a)}L${polar(outer, a - w)}L${polar(outer, a + w)}Z"/>`;
 }).join('');
+
+/* ---------- Intro: salad duck shooting gallery ---------- */
+
+// The secret: only this many yellow ducks hit in a row, with no other color in between, open the real game
+const UNLOCK_STREAK = 8;
+const YELLOW_CHANCE = 0.32;
+const DUCK_PALETTES = {
+  yellow: { leaf: '#ffe14d', dark: '#e2b500', light: '#fff5bd', line: '#7a5c00' },
+  green: { leaf: '#8fd05a', dark: '#4e9a2e', light: '#d2f0a6', line: '#2f6b1e' },
+  red: { leaf: '#e0506a', dark: '#a3203d', light: '#f7c0cb', line: '#5e0f22' },
+  purple: { leaf: '#ad74cc', dark: '#6e3a8c', light: '#e6cff2', line: '#3e1a55' }
+};
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const scene = $('scene');
+const intro = {
+  running: true, armed: false, unlocked: false, hits: 0, streak: 0,
+  ducks: [], bits: [], clouds: [], spawnAt: 0, last: 0, width: 0, height: 0
+};
+
+function svgElement(tag, attrs, parent) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  parent?.append(el);
+  return el;
+}
+
+function layoutScene() {
+  const w = intro.width = innerWidth;
+  const h = intro.height = innerHeight;
+  scene.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  // A hedge of lettuce heads along the bottom; shot ducks fall behind it
+  let hedge = `<rect x="-10" y="${h - 24}" width="${w + 20}" height="40" fill="#6cbb38"/>`;
+  for (let x = -30, i = 0; x < w + 60; x += 46, i++) {
+    hedge += `<path d="${frilly(44, 36, 10, 0.14)}" transform="translate(${x} ${h - 16 + (i % 2 ? 10 : -4)})" fill="${i % 2 ? '#6cbb38' : '#88d04e'}" stroke="#2f6b1e" stroke-width="3.5"/>`;
+  }
+  $('hedge').innerHTML = hedge;
+  $('sun').setAttribute('transform', `translate(${w - 62} ${Math.min(150, h * 0.17)})`);
+}
+
+function buildSky() {
+  $('sun').innerHTML = `<path id="sunRays" d="${burstPath(54, 38, 14)}" fill="#ffd23f" stroke="#111" stroke-width="4" stroke-linejoin="round"/>` +
+    `<circle r="30" fill="#fff08a" stroke="#111" stroke-width="4"/>`;
+  for (let i = 0; i < 3; i++) {
+    const g = svgElement('g', {}, $('clouds'));
+    g.innerHTML = `<path d="${frilly(70, 30, 9, 0.22)}" fill="#fff" stroke="#111" stroke-width="3.5"/>` +
+      `<path d="${frilly(40, 22, 7, 0.2)}" transform="translate(-14 -18)" fill="#fff" stroke="#111" stroke-width="3.5"/>` +
+      `<path d="M-50 10q40 12 90 0" fill="none" stroke="#cfe8ff" stroke-width="5" stroke-linecap="round"/>`;
+    intro.clouds.push({ el: g, x: Math.random() * innerWidth, y: 70 + i * innerHeight * 0.16, speed: 8 + i * 6, scale: 0.7 + i * 0.15 });
+  }
+}
+
+function spawnDuck() {
+  const kind = Math.random() < YELLOW_CHANCE ? 'yellow' : ['green', 'red', 'purple'][Math.floor(Math.random() * 3)];
+  const palette = DUCK_PALETTES[kind];
+  const node = $('flyDuck').cloneNode(true);
+  node.removeAttribute('id');
+  node.style.cssText += `;--leaf:${palette.leaf};--dark:${palette.dark};--light:${palette.light};--line:${palette.line}`;
+  $('flock').append(node);
+  const size = clamp(intro.width / 430, 0.75, 1.25) * (0.8 + Math.random() * 0.25);
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  intro.ducks.push({
+    node, wing: node.querySelector('.wing'), kind, palette, size, dir,
+    x: dir > 0 ? -90 * size : intro.width + 90 * size,
+    y: 0, baseY: intro.height * (0.16 + Math.random() * 0.42),
+    vx: (95 + Math.random() * 85) * (1 + Math.min(intro.hits, 24) * 0.02) * clamp(intro.width / 430, 0.8, 1.6),
+    amp: 12 + Math.random() * 34, wobble: 1 + Math.random() * 1.4, phase: Math.random() * 6, t: 0,
+    falling: false, vy: 0, spin: 0
+  });
+}
+
+function popText(x, y, text, fill, size = 1) {
+  const g = svgElement('g', { transform: `translate(${x} ${y})` }, $('fx'));
+  g.innerHTML = `<g class="hitfx"><path d="${burstPath(46 * size, 30 * size, 11)}" fill="${fill}" stroke="#111" stroke-width="3.5" stroke-linejoin="round"/>` +
+    `<text text-anchor="middle" dominant-baseline="central" font-size="${22 * size}" fill="#111">${text}</text></g>`;
+  setTimeout(() => g.remove(), 700);
+}
+
+function leafBurst(x, y, palette) {
+  for (let i = 0; i < 12; i++) {
+    const el = svgElement('ellipse', { rx: 8, ry: 4, fill: i % 2 ? palette.leaf : palette.dark, stroke: palette.line, 'stroke-width': 1.5 }, $('bits'));
+    const a = Math.random() * Math.PI * 2;
+    const speed = 120 + Math.random() * 240;
+    intro.bits.push({ el, x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 140, rot: Math.random() * 360, vr: (Math.random() - 0.5) * 900, life: 1 });
+  }
+}
+
+function shoot(e) {
+  if (!intro.armed || intro.unlocked) return;
+  const box = scene.getBoundingClientRect();
+  const x = e.clientX - box.left;
+  const y = e.clientY - box.top;
+  gunshot();
+  let target = null;
+  let best = Infinity;
+  for (const d of intro.ducks) {
+    if (d.falling) continue;
+    const dist = Math.hypot(x - (d.x + d.dir * 12 * d.size), y - (d.y - 6 * d.size));
+    if (dist < 60 * d.size && dist < best) { best = dist; target = d; }
+  }
+  if (!target) { popText(x, y, 'Puff', '#fff', 0.7); return; }
+
+  target.falling = true;
+  target.vy = -280;
+  intro.hits++;
+  intro.streak = target.kind === 'yellow' ? intro.streak + 1 : 0;
+  $('score').textContent = `Treffer ${intro.hits}`;
+  popText(x, y - 30, 'Quak!', '#ffd23f');
+  leafBurst(x, y, target.palette);
+  quack(0.03, 1.1);
+  whistle(0.15);
+  navigator.vibrate?.(25);
+  if (intro.streak >= UNLOCK_STREAK) unlockGame();
+}
+
+function unlockGame() {
+  intro.unlocked = true;
+  for (const d of intro.ducks) d.vx *= 3;
+  fanfare();
+  $('bannerTitle').textContent = 'Bingo!';
+  $('bannerSub').textContent = 'Geheimnis gelüftet';
+  restartAnimation($('banner'), 'show');
+  setTimeout(() => {
+    stopMusic();
+    intro.running = false;
+    showScreen('homeScreen');
+  }, 2300);
+}
+
+function introLoop(now) {
+  if (!intro.running) return;
+  requestAnimationFrame(introLoop);
+  const dt = Math.min(0.05, (now - (intro.last || now)) / 1000);
+  intro.last = now;
+
+  if (!intro.unlocked && now >= intro.spawnAt && intro.ducks.filter(d => !d.falling).length < 3) {
+    spawnDuck();
+    intro.spawnAt = now + 650 + Math.random() * 900;
+  }
+
+  intro.ducks = intro.ducks.filter(d => {
+    d.t += dt;
+    let angle;
+    if (d.falling) {
+      d.vy += 1100 * dt;
+      d.y += d.vy * dt;
+      d.x += d.dir * d.vx * 0.15 * dt;
+      angle = d.spin += 480 * dt;
+    } else {
+      d.x += d.dir * d.vx * dt;
+      d.y = d.baseY + Math.sin(d.t * d.wobble * 2 + d.phase) * d.amp;
+      angle = Math.cos(d.t * d.wobble * 2 + d.phase) * 10;
+      d.wing.setAttribute('transform', `translate(-4 -10) scale(1 ${(0.2 + 0.8 * Math.sin(d.t * 15 + d.phase)).toFixed(2)})`);
+    }
+    d.node.setAttribute('transform', `translate(${d.x.toFixed(1)} ${d.y.toFixed(1)}) rotate(${(angle * d.dir).toFixed(1)}) scale(${d.dir * d.size} ${d.size})`);
+    const gone = d.falling ? d.y > intro.height + 120 : (d.dir > 0 ? d.x > intro.width + 140 : d.x < -140);
+    if (gone) d.node.remove();
+    return !gone;
+  });
+
+  intro.bits = intro.bits.filter(b => {
+    b.vy += 520 * dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.rot += b.vr * dt;
+    b.life -= dt * 1.1;
+    b.el.setAttribute('transform', `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) rotate(${b.rot.toFixed(0)})`);
+    b.el.setAttribute('opacity', Math.max(0, b.life).toFixed(2));
+    if (b.life <= 0) b.el.remove();
+    return b.life > 0;
+  });
+
+  for (const c of intro.clouds) {
+    c.x += c.speed * dt;
+    if (c.x > intro.width + 120) c.x = -120;
+    c.el.setAttribute('transform', `translate(${c.x.toFixed(1)} ${c.y}) scale(${c.scale})`);
+  }
+  $('sunRays')?.setAttribute('transform', `rotate(${(now / 80) % 360})`);
+}
+
+/* ---------- Intro sounds and music ---------- */
+
+function noiseBurst(delay, length, volume, cutoff) {
+  if (!soundOn || !audio) return;
+  const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * length), audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
+  const src = audio.createBufferSource();
+  const filter = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  src.buffer = buffer;
+  filter.type = 'lowpass';
+  filter.frequency.value = cutoff;
+  gain.gain.value = volume;
+  src.connect(filter).connect(gain).connect(audio.destination);
+  src.start(audio.currentTime + delay);
+}
+
+// A cork-gun "plopp" rather than a real gunshot
+function gunshot() {
+  noiseBurst(0, 0.12, 0.6, 2200);
+  if (!soundOn || !audio) return;
+  const t = audio.currentTime;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.frequency.setValueAtTime(520, t);
+  osc.frequency.exponentialRampToValueAtTime(90, t + 0.1);
+  gain.gain.setValueAtTime(0.35, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + 0.13);
+}
+
+// Cartoon falling whistle
+function whistle(delay = 0) {
+  if (!soundOn || !audio) return;
+  const t = audio.currentTime + delay;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.frequency.setValueAtTime(1500, t);
+  osc.frequency.exponentialRampToValueAtTime(320, t + 0.7);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.12, t + 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + 0.76);
+}
+
+function fanfare() {
+  [67, 72, 76, 79].forEach((m, i) => tone(midiFreq(m), i * 0.11, 0.14, 'square', 0.12));
+  [72, 76, 79, 84].forEach(m => tone(midiFreq(m), 0.48, 0.6, 'square', 0.08));
+  chatter();
+}
+
+const midiFreq = m => 440 * 2 ** ((m - 69) / 12);
+const EIGHTH = 0.19;
+// A silly polka, 16 bars of 2/4 in eighth notes: [midi note or null for a rest, length in eighths]
+const MELODY = [
+  [[67, 1], [64, 1], [67, 1], [72, 1]], [[71, 1], [72, 1], [74, 1], [71, 1]],
+  [[67, 1], [64, 1], [67, 1], [72, 1]], [[76, 1], [75, 1], [76, 1], [null, 1]],
+  [[77, 1], [76, 1], [74, 1], [72, 1]], [[71, 1], [69, 1], [67, 1], [65, 1]],
+  [[64, 1], [67, 1], [72, 1], [76, 1]], [[74, 2], [67, 2]],
+  [[67, 1], [64, 1], [67, 1], [72, 1]], [[71, 1], [72, 1], [74, 1], [76, 1]],
+  [[77, 1], [74, 1], [71, 1], [67, 1]], [[72, 2], [null, 1], [67, 1]],
+  [[69, 1], [69, 1], [72, 1], [69, 1]], [[67, 1], [67, 1], [64, 1], [67, 1]],
+  [[65, 1], [69, 1], [74, 1], [71, 1]], [[72, 1], [67, 1], [72, 2]]
+];
+const CHORDS = 'C G C C F G C G C G G C F C G C'.split(' ');
+const CHORD_NOTES = { C: [48, 43, [60, 64, 67]], F: [41, 48, [60, 65, 69]], G: [43, 38, [59, 62, 67]] };
+const MELODY_STEPS = [];
+MELODY.forEach((bar, b) => {
+  let pos = b * 4;
+  for (const [note, len] of bar) { if (note) MELODY_STEPS[pos] = [note, len]; pos += len; }
+});
+const music = { on: true, timer: null, step: 0, next: 0, out: null };
+
+function musicNote(freq, t, length, type, volume) {
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(volume, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  osc.connect(gain).connect(music.out);
+  osc.start(t);
+  osc.stop(t + length + 0.02);
+  return osc;
+}
+
+function playStep(step, t) {
+  const pos = step % 4;
+  const [root, fifth, chord] = CHORD_NOTES[CHORDS[Math.floor(step / 4)]];
+  // Oom-pah: bass on the beats, a short chord on the off-beats
+  if (pos === 0 || pos === 2) musicNote(midiFreq(pos ? fifth : root), t, 0.17, 'triangle', 0.32);
+  else for (const m of chord) musicNote(midiFreq(m), t, 0.08, 'square', 0.03);
+  const melody = MELODY_STEPS[step];
+  if (melody) {
+    const osc = musicNote(midiFreq(melody[0]), t, melody[1] * EIGHTH * 0.9, 'square', 0.07);
+    osc.detune.setValueAtTime(-30, t);
+    osc.detune.linearRampToValueAtTime(0, t + 0.04);
+  }
+  // A slide whistle at the end of each round
+  if (step === 61) {
+    const osc = musicNote(700, t, 0.5, 'sine', 0.1);
+    osc.frequency.exponentialRampToValueAtTime(1800, t + 0.45);
+  }
+}
+
+function scheduleMusic() {
+  while (music.next < audio.currentTime + 0.25) {
+    playStep(music.step, music.next);
+    music.next += EIGHTH;
+    music.step = (music.step + 1) % (MELODY.length * 4);
+  }
+}
+
+function startMusic() {
+  if (!audio || music.timer || !music.on) return;
+  if (!music.out) {
+    music.out = audio.createGain();
+    music.out.gain.value = 0.7;
+    music.out.connect(audio.destination);
+  }
+  music.step = 0;
+  music.next = audio.currentTime + 0.1;
+  music.timer = setInterval(scheduleMusic, 50);
+}
+
+function stopMusic() {
+  clearInterval(music.timer);
+  music.timer = null;
+}
+
+$('introGo').onclick = () => {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  } catch {}
+  $('introStart').hidden = true;
+  intro.armed = true;
+  startMusic();
+};
+$('music').onclick = e => {
+  music.on = !music.on;
+  if (music.on && intro.armed) startMusic(); else stopMusic();
+  e.currentTarget.textContent = music.on ? 'Musik an' : 'Musik aus';
+  e.currentTarget.setAttribute('aria-pressed', music.on);
+};
+scene.addEventListener('pointerdown', shoot);
+addEventListener('resize', layoutScene);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopMusic();
+  else if (intro.armed && intro.running) { audio?.resume(); startMusic(); }
+});
+
+layoutScene();
+buildSky();
+requestAnimationFrame(introLoop);
 
 renderPlaces();
 if (!isSecureContext) showMessage(geoErrorText());
