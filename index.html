@@ -220,28 +220,28 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
       <path d="M-5-82v3M5-82v3" stroke="#111" stroke-width="2.5"/>
     </g>
 
-    <!-- Flying salad duck, side view facing right. Colors come from --leaf, --dark, --light, --line -->
+    <!-- Flying duck, side view facing right. Plumage colors come from --leaf, --dark, --light, --line -->
     <g id="flyDuck" stroke-linejoin="round" stroke-linecap="round" style="stroke:var(--line)">
-      <path data-leaf="34 9 3 .25" transform="translate(-28 -4) rotate(110)" style="fill:var(--dark)" stroke-width="3"/>
-      <path data-leaf="28 8 3 .25" transform="translate(-28 2) rotate(92)" style="fill:var(--dark)" stroke-width="3"/>
-      <path data-frilly="36 22 12 .12" style="fill:var(--leaf)" stroke-width="3.5"/>
-      <path data-frilly="22 11 8 .1" transform="translate(2 6)" style="fill:var(--light)" stroke="none"/>
-      <path d="M-26 0Q0 8 26-2" fill="none" style="stroke:var(--dark)" stroke-width="2"/>
-      <path data-frilly="16 15 9 .14" transform="translate(34 -20)" style="fill:var(--leaf)" stroke-width="3.5"/>
-      <path d="M44-25C54-29 64-25 67-20C64-14 54-12 45-15Z" fill="#ff8a1f" stroke="#111" stroke-width="3"/>
-      <path d="M52-24v4M58-22v4" stroke="#c2560b" stroke-width="1.6"/>
-      <circle cx="38" cy="-24" r="3.8" fill="#111" stroke="none"/>
-      <circle cx="39.3" cy="-25.3" r="1.3" fill="#fff" stroke="none"/>
-      <g class="wing" transform="translate(-4 -10)">
-        <path data-leaf="48 14 4 .3" transform="rotate(160)" style="fill:var(--dark)" stroke-width="3"/>
-        <path d="M0 4V42M0 16l-5 6M0 16l5 6M0 28l-5 6M0 28l5 6" transform="rotate(160)" fill="none" style="stroke:var(--line)" stroke-width="1.6" opacity=".6"/>
+      <path d="M-28-6L-48-18-44-6-52 2-30 8Z" style="fill:var(--dark)" stroke-width="3"/>
+      <path d="M14-10C22-18 22-28 26-32L42-24C36-16 32-6 26 2Z" style="fill:var(--leaf)" stroke-width="3.5"/>
+      <ellipse rx="35" ry="20" style="fill:var(--leaf)" stroke-width="3.5"/>
+      <ellipse cx="4" cy="8" rx="22" ry="8" style="fill:var(--light)" stroke="none"/>
+      <path d="M20-14Q28-9 36-15" fill="none" stroke="#fff" stroke-width="3.5"/>
+      <circle cx="33" cy="-25" r="14" style="fill:var(--leaf)" stroke-width="3.5"/>
+      <path d="M44-28C53-31 62-28 64-23C62-18 53-17 45-19Z" fill="#ff9a1f" stroke="#111" stroke-width="3"/>
+      <path d="M46-23.5H59" stroke="#c2560b" stroke-width="1.8"/>
+      <circle cx="37" cy="-28" r="3.6" fill="#111" stroke="none"/>
+      <circle cx="38.2" cy="-29.2" r="1.2" fill="#fff" stroke="none"/>
+      <g class="wing" transform="translate(-4 -8)">
+        <path d="M0 0C10 14 6 36-2 50C-6 44-10 46-10 40C-14 38-16 34-14 30C-18 26-14 20-14 14C-12 6-6 0 0 0Z" transform="rotate(160)" style="fill:var(--dark)" stroke-width="3"/>
+        <path d="M-2 8Q2 22-4 38M-8 14Q-6 26-10 34" transform="rotate(160)" fill="none" style="stroke:var(--light)" stroke-width="2" opacity=".8"/>
       </g>
     </g>
   </defs>
 </svg>
 
 <section id="duckScreen">
-  <svg id="scene" role="img" aria-label="Salat-Enten fliegen über den Himmel">
+  <svg id="scene" role="img" aria-label="Bunte Vögel fliegen über den Himmel">
     <g id="sun"></g><g id="clouds"></g><g id="flock"></g><g id="bits"></g><g id="hedge"></g><g id="fx"></g>
   </svg>
   <div class="hud">
@@ -249,8 +249,8 @@ dd{margin:0;font-family:var(--comic);font-size:24px}
     <button id="music" aria-pressed="true">Musik an</button>
   </div>
   <div id="introStart">
-    <h1>Salat-Enten-Jagd</h1>
-    <p class="bubble down">Hol die Salat-Enten vom Himmel! Tippe auf eine Ente, um sie zu treffen.</p>
+    <h1>Volltreffer!</h1>
+    <p class="bubble down">Hol sie alle vom Himmel! Tippe auf ein Ziel, um es zu treffen.</p>
     <button id="introGo" class="main">Los!</button>
   </div>
 </section>
@@ -807,7 +807,7 @@ $('speed').innerHTML = Array.from({ length: 46 }, (_, i) => {
   return `<path d="M${polar(inner, a)}L${polar(outer, a - w)}L${polar(outer, a + w)}Z"/>`;
 }).join('');
 
-/* ---------- Intro: salad duck shooting gallery ---------- */
+/* ---------- Intro: duck shooting gallery ---------- */
 
 // The secret: only this many yellow ducks hit in a row, with no other color in between, open the real game
 const UNLOCK_STREAK = 8;
@@ -836,10 +836,10 @@ function layoutScene() {
   const w = intro.width = innerWidth;
   const h = intro.height = innerHeight;
   scene.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  // A hedge of lettuce heads along the bottom; shot ducks fall behind it
-  let hedge = `<rect x="-10" y="${h - 24}" width="${w + 20}" height="40" fill="#6cbb38"/>`;
+  // A row of bushes along the bottom; shot ducks fall behind it
+  let hedge = `<rect x="-10" y="${h - 24}" width="${w + 20}" height="40" fill="#4f9e3a"/>`;
   for (let x = -30, i = 0; x < w + 60; x += 46, i++) {
-    hedge += `<path d="${frilly(44, 36, 10, 0.14)}" transform="translate(${x} ${h - 16 + (i % 2 ? 10 : -4)})" fill="${i % 2 ? '#6cbb38' : '#88d04e'}" stroke="#2f6b1e" stroke-width="3.5"/>`;
+    hedge += `<path d="${frilly(44, 36, 6, 0.1)}" transform="translate(${x} ${h - 16 + (i % 2 ? 10 : -4)})" fill="${i % 2 ? '#4f9e3a' : '#68b84c'}" stroke="#1f5214" stroke-width="3.5"/>`;
   }
   $('hedge').innerHTML = hedge;
   $('sun').setAttribute('transform', `translate(${w - 62} ${Math.min(150, h * 0.17)})`);
@@ -912,7 +912,7 @@ function shoot(e) {
   intro.hits++;
   intro.streak = target.kind === 'yellow' ? intro.streak + 1 : 0;
   $('score').textContent = `Treffer ${intro.hits}`;
-  popText(x, y - 30, 'Quak!', '#ffd23f');
+  popText(x, y - 30, 'Zack!', '#ffd23f');
   leafBurst(x, y, target.palette);
   quack(0.03, 1.1);
   whistle(0.15);
